@@ -12,13 +12,13 @@
  * Setup for production:
  * See PREMIUM_SETUP.md and src/services/premium/RevenueCatManager.ts for seams.
  */
-import type { IPurchaseManager, EntitlementInfo, PremiumPlan } from './premium/IPurchaseManager'
+import type { IPurchaseManager, EntitlementInfo, PremiumPlan, PremiumPrices } from './premium/IPurchaseManager'
 import { getPurchaseManagerSync } from '../config/premium.config'
 import { usePurchaseReadinessStore } from '../stores'
 
 // ─── Export types ──────────────────────────────────────────────────────────────
 
-export type { PremiumPlan, EntitlementInfo } from './premium/IPurchaseManager'
+export type { PremiumPlan, EntitlementInfo, PremiumPrices } from './premium/IPurchaseManager'
 
 // ─── Helper to check if purchase manager is ready ───────────────────────────────
 
@@ -86,6 +86,17 @@ export const purchaseLifetime = async (): Promise<boolean> => {
   }
   
   return manager.purchaseLifetime()
+}
+
+export const getPremiumPrices = async (): Promise<PremiumPrices> => {
+  const manager = getPurchaseManagerSync()
+
+  if (manager.getPremiumPrices) {
+    return manager.getPremiumPrices()
+  }
+  // Manager doesn't support live pricing (e.g. MockPurchaseManager in dev) —
+  // caller falls back to the static PREMIUM_PRICING estimates.
+  return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
 }
 
 export const restorePurchases = async (): Promise<boolean> => {

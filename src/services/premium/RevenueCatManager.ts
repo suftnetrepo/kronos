@@ -26,7 +26,7 @@
 import { Platform } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
-import type { IPurchaseManager, EntitlementInfo, PremiumPlan } from './IPurchaseManager'
+import type { IPurchaseManager, EntitlementInfo, PremiumPlan, PremiumPrices } from './IPurchaseManager'
 import { PREMIUM_STORAGE_KEY } from '../../constants/premium'
 
 const isExpoGo =
@@ -318,6 +318,47 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Purchase cancelled by user')
       }
       throw err
+    }
+  }
+
+  /**
+   * Fetch live, localized prices from RevenueCat's current offering.
+   *
+   * The paywall must never show a hardcoded price/currency — Apple and
+   * Google both require the price shown in the app to match exactly what
+   * the payment sheet charges, which depends on the user's actual
+   * storefront/currency. This is the fix for a real subscriptions-policy
+   * rejection ("currency differences with prominent display price").
+   */
+  async getPremiumPrices(): Promise<PremiumPrices> {
+    try {
+      const SDK = await importPurchases()
+      const offerings = await SDK.getOfferings()
+      const current = offerings.current
+
+      if (!current) {
+        console.warn('[RevenueCatManager] No offerings available for pricing')
+        return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
+      }
+
+      // Same fallback lookup as purchaseLifetime() — lifetime isn't always
+      // exposed as `current.lifetime` depending on how the offering's
+      // packages are configured in RevenueCat.
+      let lifetimePkg = current.lifetime
+      if (!lifetimePkg) {
+        lifetimePkg = Object.values(current.availablePackages || {}).find((p: any) =>
+          p.identifier.toLowerCase().includes('lifetime')
+        )
+      }
+
+      return {
+        monthlyPrice: current.monthly?.product?.priceString ?? null,
+        yearlyPrice: current.annual?.product?.priceString ?? null,
+        lifetimePrice: (lifetimePkg as any)?.product?.priceString ?? null,
+      }
+    } catch (err: any) {
+      console.error('[RevenueCatManager] Failed to fetch prices:', err?.message)
+      return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
     }
   }
 

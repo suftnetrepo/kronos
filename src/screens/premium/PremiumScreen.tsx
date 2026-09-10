@@ -53,6 +53,22 @@ export default function PremiumScreen() {
 
   const [selected, setSelected] = useState<PlanKey>("YEARLY");
 
+  // Live, localized price if the store's returned one yet, else the static
+  // estimate from constants/premium.ts. Never skip straight to the static
+  // value in production — a mismatch between what's shown here and what
+  // the payment sheet actually charges is a real App/Play Store policy
+  // violation, not just a display nicety.
+  const livePriceFor = (key: PlanKey): string => {
+    if (key === "MONTHLY") return premium.prices.monthlyPrice ?? PREMIUM_PRICING.MONTHLY.price;
+    if (key === "YEARLY") return premium.prices.yearlyPrice ?? PREMIUM_PRICING.YEARLY.price;
+    return premium.prices.lifetimePrice ?? PREMIUM_PRICING.ONE_TIME.price;
+  };
+
+  const subscriptionManagementHint =
+    Platform.OS === "ios"
+      ? "Settings > your name > Subscriptions"
+      : "Google Play > Payments & subscriptions > Subscriptions";
+
   const handlePurchasePress = async () => {
     let success = false;
     if (selected === "MONTHLY") success = await premium.buyMonthly();
@@ -373,7 +389,7 @@ export default function PremiumScreen() {
                       variant="metric"
                       color={active ? Colors.primary : Colors.textPrimary}
                     >
-                      {p.price}
+                      {livePriceFor(key)}
                     </Text>
                     <Text variant="caption" color={Colors.textMuted}>
                       {p.period}
@@ -430,9 +446,10 @@ export default function PremiumScreen() {
               textAlign="center"
               lineHeight={18}
             >
-              7-day free trial, then {PREMIUM_PRICING.YEARLY.price}/year.{"\n"}
-              Subscription automatically renews unless cancelled at least 24
-              hours before the end of the trial.
+              7-day free trial, then {livePriceFor("YEARLY")}/year, billed
+              annually. Cancel anytime before the trial ends and you won't be
+              charged.{"\n"}
+              Manage or cancel in {subscriptionManagementHint}.
             </Text>
           )}
 
@@ -443,8 +460,8 @@ export default function PremiumScreen() {
               textAlign="center"
               lineHeight={18}
             >
-              {PREMIUM_PRICING.MONTHLY.price}/month. Subscription automatically renews unless cancelled at
-              least 24 hours before renewal.
+              {livePriceFor("MONTHLY")}/month. Cancel anytime.{"\n"}
+              Manage or cancel in {subscriptionManagementHint}.
             </Text>
           )}
 

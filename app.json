@@ -36,7 +36,7 @@
         "backgroundColor": "#4F46E5"
       },
       "package": "com.kronos.timetable",
-      "versionCode": 11,
+      "versionCode": 12,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
