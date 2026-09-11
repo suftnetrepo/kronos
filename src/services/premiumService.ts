@@ -96,7 +96,7 @@ export const getPremiumPrices = async (): Promise<PremiumPrices> => {
   }
   // Manager doesn't support live pricing (e.g. MockPurchaseManager in dev) —
   // caller falls back to the static PREMIUM_PRICING estimates.
-  return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
+  return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null, yearlyTrialLabel: null }
 }
 
 export const restorePurchases = async (): Promise<boolean> => {

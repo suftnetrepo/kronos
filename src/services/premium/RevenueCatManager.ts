@@ -75,6 +75,45 @@ const REVENUECAT_API_KEY =
 
 let isRevenueCatInitialized = false
 
+// ─── Trial-phase detection ──────────────────────────────────────────────────
+// Reads whether the store will actually apply a free trial for this specific
+// purchase, instead of trusting a hardcoded claim in constants/premium.ts.
+// Checked in two ways because the two fields differ per platform:
+// - `defaultOption.freePhase` (Google Play only): the pricing phase Play
+//   Billing will actually use for *this* purchase/account. If the Play
+//   Console offer has no trial, or this account already isn't eligible for
+//   one (e.g. reused a review/test account), this is null and Play's own
+//   checkout will charge immediately — exactly the mismatch that caused
+//   the "trial terms unclear" Subscriptions-policy rejection.
+// - `introPrice` (cross-platform, incl. iOS StoreKit): used when
+//   `defaultOption` isn't populated.
+function trialLabelFromProduct(product: any): string | null {
+  const period =
+    product?.defaultOption?.freePhase?.price?.amountMicros === 0
+      ? product.defaultOption.freePhase.billingPeriod
+      : null
+
+  if (period) {
+    const n = period.value
+    if (period.unit === 'DAY')  return `${n}-day free trial`
+    if (period.unit === 'WEEK') return `${n * 7}-day free trial`
+    if (period.unit === 'MONTH') return `${n}-month free trial`
+    if (period.unit === 'YEAR')  return `${n}-year free trial`
+  }
+
+  const intro = product?.introPrice
+  if (intro && intro.price === 0 && intro.periodNumberOfUnits > 0) {
+    const n = intro.periodNumberOfUnits
+    const unit = String(intro.periodUnit || '').toUpperCase()
+    if (unit === 'DAY')  return `${n}-day free trial`
+    if (unit === 'WEEK') return `${n * 7}-day free trial`
+    if (unit === 'MONTH') return `${n}-month free trial`
+    if (unit === 'YEAR')  return `${n}-year free trial`
+  }
+
+  return null
+}
+
 export class RevenueCatManager implements IPurchaseManager {
   /**
    * Initialize RevenueCat with API credentials.
@@ -338,7 +377,7 @@ export class RevenueCatManager implements IPurchaseManager {
 
       if (!current) {
         console.warn('[RevenueCatManager] No offerings available for pricing')
-        return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
+        return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null, yearlyTrialLabel: null }
       }
 
       // Same fallback lookup as purchaseLifetime() — lifetime isn't always
@@ -355,10 +394,11 @@ export class RevenueCatManager implements IPurchaseManager {
         monthlyPrice: current.monthly?.product?.priceString ?? null,
         yearlyPrice: current.annual?.product?.priceString ?? null,
         lifetimePrice: (lifetimePkg as any)?.product?.priceString ?? null,
+        yearlyTrialLabel: trialLabelFromProduct(current.annual?.product),
       }
     } catch (err: any) {
       console.error('[RevenueCatManager] Failed to fetch prices:', err?.message)
-      return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
+      return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null, yearlyTrialLabel: null }
     }
   }
 

@@ -8,7 +8,7 @@ import type { PremiumPrices } from '../services/premiumService'
 import { toastService, loaderService } from 'fluent-styles'
 import { FREE_LIMITS } from '../constants/premium'
 
-const EMPTY_PRICES: PremiumPrices = { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null }
+const EMPTY_PRICES: PremiumPrices = { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null, yearlyTrialLabel: null }
 
 export function usePremium() {
   const { isPremium, plan, setEntitlement } = usePremiumStore()

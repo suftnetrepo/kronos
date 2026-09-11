@@ -366,9 +366,14 @@ export default function PremiumScreen() {
                         </Stack>
                       )}
                     </Stack>
-                    {"trial" in p && (
+                    {/* Only claim a trial once the store has confirmed one
+                        actually applies to this purchase — see
+                        yearlyTrialLabel in RevenueCatManager. Advertising a
+                        trial the payment sheet won't honor is what caused
+                        the Play Store "trial terms unclear" rejection. */}
+                    {key === "YEARLY" && premium.prices.yearlyTrialLabel && (
                       <Text variant="subLabel" color={Colors.primary}>
-                        {(p as any).trial}
+                        {premium.prices.yearlyTrialLabel}, then {livePriceFor(key)}/year
                       </Text>
                     )}
                     {key === "ONE_TIME" && (
@@ -431,7 +436,9 @@ export default function PremiumScreen() {
             ) : (
               <Text variant="button" color="#fff">
                 {selected === "YEARLY"
-                  ? "Start Free Trial"
+                  ? premium.prices.yearlyTrialLabel
+                    ? "Start Free Trial"
+                    : "Start Yearly Plan"
                   : selected === "ONE_TIME"
                     ? "Buy Lifetime Access"
                     : "Start Monthly Plan"}
@@ -440,17 +447,30 @@ export default function PremiumScreen() {
           </StyledPressable>
 
           {selected === "YEARLY" && (
-            <Text
-              variant="subLabel"
-              color={Colors.textMuted}
-              textAlign="center"
-              lineHeight={18}
-            >
-              7-day free trial, then {livePriceFor("YEARLY")}/year, billed
-              annually. Cancel anytime before the trial ends and you won't be
-              charged.{"\n"}
-              Manage or cancel in {subscriptionManagementHint}.
-            </Text>
+            <Stack gap={4}>
+              {/* The required trial/price terms — kept high-contrast and
+                  derived from what the store actually confirmed (never the
+                  hardcoded constant), since a mismatch with the real
+                  payment sheet is a Subscriptions-policy violation. */}
+              <Text
+                variant="label"
+                color={Colors.textPrimary}
+                textAlign="center"
+                lineHeight={20}
+              >
+                {premium.prices.yearlyTrialLabel
+                  ? `${premium.prices.yearlyTrialLabel}, then ${livePriceFor("YEARLY")}/year, billed annually. Cancel anytime before the trial ends and you won't be charged.`
+                  : `${livePriceFor("YEARLY")}/year, billed annually. Cancel anytime.`}
+              </Text>
+              <Text
+                variant="subLabel"
+                color={Colors.textMuted}
+                textAlign="center"
+                lineHeight={18}
+              >
+                Manage or cancel in {subscriptionManagementHint}.
+              </Text>
+            </Stack>
           )}
 
           {selected === "MONTHLY" && (
