@@ -44,8 +44,11 @@ import {
   getLastImport,
   performUndoImport,
 } from "../../services/timetableShareService";
+import Constants from "expo-constants";
 import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 import { exactAlarmsNeedPermission, requestExactAlarmAccess } from "../../services/exactAlarmService";
+
+const APP_VERSION = Constants.expoConfig?.version ?? "";
 
 const SectionHeader: React.FC<{ label: string }> = ({ label }) => {
   const Colors = useColors();
@@ -747,7 +750,7 @@ export default function SettingsScreen() {
               Kronos
             </Text>
             <Text variant="body" color={Colors.textMuted}>
-              v1.0.1
+              v{APP_VERSION}
             </Text>
           </Stack>
           <StyledDivider height={0.3} borderBottomColor={Colors.border} />
