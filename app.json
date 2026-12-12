@@ -20,7 +20,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.kronos.timetable",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "infoPlist": {
         "NSDocumentsFolderUsageDescription": "Kronos reads timetable files you choose to import.",
         "ITSAppUsesNonExemptEncryption": false,
@@ -36,7 +36,7 @@
         "backgroundColor": "#4F46E5"
       },
       "package": "com.kronos.timetable",
-      "versionCode": 14,
+      "versionCode": 15,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
