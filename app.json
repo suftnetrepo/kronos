@@ -54,6 +54,7 @@
       "expo-router",
       "expo-sqlite",
       "./plugins/withFmtConstevalFix.js",
+      "./plugins/withMinPodDeploymentTarget.js",
       "./plugins/withAndroidReleaseSigning.js",
       [
         "expo-notifications",
