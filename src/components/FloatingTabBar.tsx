@@ -23,7 +23,14 @@ export function FloatingTabBar({ state, navigation }: any) {
   const router = useRouter()
   const homePane = useHomePane()
   const setHomePane = useAppStore(s => s.setHomePane)
-  const isTimetable = homePane === 'timetable' && state.routes[state.index]?.name === 'index'
+  const activeRoute = state.routes[state.index]?.name
+  // What the central button adds on the current screen. Today and Calendar (and anything else) use Quick Add.
+  const action: { label: string; href: any } =
+    activeRoute === 'index' && homePane === 'timetable' ? { label: 'Add subject', href: '/add-subject' }
+    : activeRoute === 'tasks' ? { label: 'Add task', href: { pathname: '/new-task', params: { type: 'task' } } }
+    : activeRoute === 'exams' ? { label: 'Add exam', href: '/add-exam' }
+    : { label: 'Quick Add', href: '/quick-add' }
+  const contextual = action.label !== 'Quick Add'
   const routes = state.routes.filter((route: any) => META[route.name])
 
   return (
@@ -39,14 +46,14 @@ export function FloatingTabBar({ state, navigation }: any) {
                 <StyledPressable width={58} height={58} marginHorizontal={4} marginTop={-26} borderRadius={29}
                   backgroundColor={C.primary} borderWidth={4} borderColor={C.bgCard} alignItems="center" justifyContent="center"
                   style={{ shadowColor: C.primary, shadowOpacity: .18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}
-                  accessibilityRole="button" accessibilityLabel={isTimetable ? 'Add subject' : 'Quick Add'}
-                  accessibilityHint={isTimetable ? 'Long press for Quick Add' : undefined}
-                  accessibilityActions={isTimetable ? [{ name: 'longpress', label: 'Quick Add' }] : undefined}
+                  accessibilityRole="button" accessibilityLabel={action.label}
+                  accessibilityHint={contextual ? 'Long press for Quick Add' : undefined}
+                  accessibilityActions={contextual ? [{ name: 'longpress', label: 'Quick Add' }] : undefined}
                   onAccessibilityAction={() => router.push('/quick-add')}
-                  onLongPress={isTimetable ? () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); router.push('/quick-add') } : undefined}
+                  onLongPress={contextual ? () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); router.push('/quick-add') } : undefined}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-                    router.push(isTimetable ? '/add-subject' : '/quick-add')
+                    router.push(action.href)
                   }}>
                   <PremiumIcon name="plus" size={25} color={C.white} strokeWidth={2.2} />
                 </StyledPressable>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { AppState } from "react-native";
 import { Stack } from "expo-router";
 import { GlobalPortalProvider, PortalManager } from "fluent-styles";
 import * as SplashScreen from "expo-splash-screen";
@@ -15,6 +16,7 @@ import { runMigrations } from "../src/db";
 import { useThemeStore, usePremiumStore, useSettingsStore, usePurchaseReadinessStore } from "../src/stores";
 import { getEntitlement } from "../src/services/premiumService";
 import { rescheduleAllReminders, ensureAndroidNotificationChannel } from "../src/services/notificationService";
+import { syncReminderAlarmMode } from "../src/services/exactAlarmService";
 import { initializePurchaseManager } from "../src/config/premium.config";
 
 SplashScreen.preventAutoHideAsync();
@@ -78,6 +80,14 @@ export default function RootLayout() {
     PlusJakartaSans_800ExtraBold,
   });
 
+  // The user can allow/revoke "Alarms & reminders" in system settings while Kronos is in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") syncReminderAlarmMode().catch(() => {});
+    });
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     const bootstrap = async () => {
       try {
@@ -97,6 +107,8 @@ export default function RootLayout() {
         await ensureAndroidNotificationChannel();
         // Reschedule reminders on app startup
         await rescheduleAllReminders();
+        // Rebuild alarms if exact-alarm access changed (or this is the first run after an upgrade).
+        await syncReminderAlarmMode();
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         console.error("[Kronos Bootstrap]", e);

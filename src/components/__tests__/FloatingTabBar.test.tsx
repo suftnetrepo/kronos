@@ -38,7 +38,7 @@ describe('bottom navigation', () => {
   test('keeps Home | Tasks | FAB | Exams | Settings with a single FAB', () => {
     const root = render()
     ;['Home', 'Tasks', 'Exams', 'Settings'].forEach(label => expect(homeTab(root) && root.findAll(n => n.props.children === label).length).toBeGreaterThan(0))
-    const fabs = root.findAll(n => typeof n.props.onPress === 'function' && /^(Add subject|Quick Add)$/.test(n.props.accessibilityLabel ?? ''))
+    const fabs = root.findAll(n => typeof n.props.onPress === 'function' && /^(Add subject|Add task|Add exam|Quick Add)$/.test(n.props.accessibilityLabel ?? ''))
     expect(new Set(fabs.map(n => n.props.onPress)).size).toBe(1)
   })
 
@@ -64,9 +64,27 @@ describe('bottom navigation', () => {
     expect(byLabel(root, 'Quick Add').length).toBeGreaterThan(0)
   })
 
-  test('the Timetable FAB is not used on other tabs', () => {
+  test('on Tasks the FAB adds a task; long press opens Quick Add', () => {
     const root = render(1)
     expect(byLabel(root, 'Add subject').length).toBe(0)
+    act(() => { fab(root, 'Add task').props.onPress() })
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-task', params: { type: 'task' } })
+    act(() => { fab(root, 'Add task').props.onLongPress() })
+    expect(mockPush).toHaveBeenLastCalledWith('/quick-add')
+  })
+
+  test('on Exams the FAB adds an exam; long press opens Quick Add', () => {
+    const root = render(2)
+    act(() => { fab(root, 'Add exam').props.onPress() })
+    expect(mockPush).toHaveBeenLastCalledWith('/add-exam')
+    act(() => { fab(root, 'Add exam').props.onLongPress() })
+    expect(mockPush).toHaveBeenLastCalledWith('/quick-add')
+  })
+
+  test('on Settings the FAB opens Quick Add', () => {
+    const root = render(3)
+    act(() => { fab(root, 'Quick Add').props.onPress() })
+    expect(mockPush).toHaveBeenLastCalledWith('/quick-add')
   })
 
   test('selecting Home returns to the saved preference', () => {

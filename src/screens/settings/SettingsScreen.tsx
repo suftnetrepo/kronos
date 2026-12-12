@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useEffect } from "react";
-import { ScrollView } from "react-native";
+import { AppState, ScrollView } from "react-native";
 import { ShareIcon, ImportIcon } from "../../icons/timetable";
 import { BoltIcon, RefreshIcon, TrashIcon, BeakerIcon, UndoIcon, LockIcon } from "../../icons/ui";
 import { GraduationCapIcon } from "../../icons/navigation";
@@ -45,6 +45,7 @@ import {
   performUndoImport,
 } from "../../services/timetableShareService";
 import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
+import { exactAlarmsNeedPermission, requestExactAlarmAccess } from "../../services/exactAlarmService";
 
 const SectionHeader: React.FC<{ label: string }> = ({ label }) => {
   const Colors = useColors();
@@ -82,9 +83,6 @@ export default function SettingsScreen() {
   // If user becomes non-premium while using a premium theme, switch to free tier
   useEffect(() => {
     if (!premium.isPremium && PREMIUM_THEMES.includes(themeKey as any)) {
-      console.log(
-        `[SettingsScreen] Premium lost. Theme "${themeKey}" is no longer accessible. Switching to "indigo".`,
-      );
       setTheme("indigo");
     }
   }, [premium.isPremium, themeKey, setTheme]);
@@ -98,6 +96,18 @@ export default function SettingsScreen() {
     },
     [appSettings],
   );
+
+  // ── Exact reminder timing (Android 12+: "Alarms & reminders") ──────────────
+  const [exactNeeded, setExactNeeded] = useState(exactAlarmsNeedPermission);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setExactNeeded(exactAlarmsNeedPermission());
+    });
+    return () => sub.remove();
+  }, []);
+  const handleExactAlarms = useCallback(() => {
+    requestExactAlarmAccess(true).catch(() => {});
+  }, []);
 
   // ── Resync reminders (recovery for stale/missing IDs) ──────────────────────
   const handleResyncReminders = useCallback(async () => {
@@ -239,9 +249,6 @@ export default function SettingsScreen() {
     // After refresh(), premium.isPremium is now false, so canUseTheme(premiumTheme) = false.
     // If current active theme is premium-only, switch to the free tier default.
     if (PREMIUM_THEMES.includes(themeKey as any)) {
-      console.log(
-        `[SettingsScreen] Active theme "${themeKey}" is premium-only. Switching to "indigo".`,
-      );
       setTheme("indigo");
     }
 
@@ -479,6 +486,34 @@ export default function SettingsScreen() {
               ›
             </StyledText>
           </StyledPressable>
+          {exactNeeded && (
+            <>
+              <StyledDivider height={0.3} borderBottomColor={Colors.border} />
+              <StyledPressable
+                flexDirection="row"
+                alignItems="center"
+                gap={14}
+                paddingHorizontal={20}
+                paddingVertical={14}
+                accessibilityRole="button"
+                accessibilityLabel="Allow exact reminder timing"
+                onPress={handleExactAlarms}
+              >
+                <StyledText fontSize={22}>⏰</StyledText>
+                <Stack flex={1} gap={2}>
+                  <Text variant="subtitle" color={Colors.textPrimary}>
+                    Exact reminder timing
+                  </Text>
+                  <Text variant="bodySmall" color={Colors.textMuted}>
+                    Reminders may arrive a few minutes late until allowed
+                  </Text>
+                </Stack>
+                <StyledText fontSize={16} color={Colors.textMuted}>
+                  ›
+                </StyledText>
+              </StyledPressable>
+            </>
+          )}
         </StyledCard>
 
         {/* ── Personalisation ───────────────────────────────────────── */}

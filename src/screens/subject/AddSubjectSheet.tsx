@@ -26,6 +26,7 @@ import {
   requestNotificationPermission,
   storeReminderIds,
 } from "../../services/notificationService";
+import { requestExactAlarmAccess } from "../../services/exactAlarmService";
 import type { Day } from "../../db/schema";
 import { formatTimetableTime, SUBJECT_FIRST_MINUTE, SUBJECT_LAST_MINUTE, SUBJECT_SLOT_MINUTES, subjectSlotDefaults } from "../../utils/timetableLayout";
 import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
@@ -148,6 +149,8 @@ export function AddSubjectSheet() {
         const reminderIds = await scheduleSubjectReminders(subject);
         if (reminderIds.length > 0) {
           await storeReminderIds(subject.id, reminderIds);
+          // Offer exact timing once; a no-op on iOS and when already allowed.
+          requestExactAlarmAccess().catch(() => {});
         }
       }
       toastService.success("Subject added!");

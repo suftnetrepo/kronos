@@ -138,7 +138,6 @@ export class RevenueCatManager implements IPurchaseManager {
       if (__DEV__) {
         console.log('[RevenueCatManager] Starting initialization...')
         console.log('[RevenueCatManager] Environment:', __DEV__ ? 'development (Test Store)' : 'production')
-        console.log('[RevenueCatManager] API Key:', REVENUECAT_API_KEY.substring(0, 10) + '...')
       }
       
       const SDK = await importPurchases()
@@ -272,7 +271,6 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Monthly package not found in offerings')
       }
 
-      console.log('[RevenueCatManager] Purchasing monthly:', pkg.identifier)
       await SDK.purchasePackage(pkg)
       
       // Validate entitlement
@@ -306,7 +304,6 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Yearly package not found in offerings')
       }
 
-      console.log('[RevenueCatManager] Purchasing yearly:', pkg.identifier)
       await SDK.purchasePackage(pkg)
       
       const result = await this.getEntitlement()
@@ -346,7 +343,6 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Lifetime package not found in offerings')
       }
 
-      console.log('[RevenueCatManager] Purchasing lifetime:', (pkg as any).identifier)
       await SDK.purchasePackage(pkg as any)
       
       const result = await this.getEntitlement()
@@ -411,7 +407,6 @@ export class RevenueCatManager implements IPurchaseManager {
 
     try {
       const SDK = await importPurchases()
-      console.log('[RevenueCatManager] Attempting to restore purchases...')
       await SDK.restorePurchases()
       
       const result = await this.getEntitlement()

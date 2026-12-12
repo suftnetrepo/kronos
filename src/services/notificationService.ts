@@ -74,7 +74,6 @@ export const scheduleSubjectReminders = async (subject: Subject): Promise<string
   // Check if reminders are globally enabled
   const remindersEnabled = await getSetting<boolean>('remindersEnabled')
   if (!remindersEnabled) {
-    console.log('[notificationService] Reminders disabled globally, skipping schedule')
     return []
   }
 
@@ -236,6 +235,33 @@ export const cancelTaskReminder = async (notificationId: string | null | undefin
   }
 }
 
+// ─── Reschedule one-time task and exam reminders missing from the OS ─────────
+const rescheduleOneTimeReminders = async (): Promise<void> => {
+  const allTasks = await db.select().from(tasks)
+  for (const task of allTasks) {
+    if (task.isCompleted || !task.reminderAt) continue
+    const reminderAt = new Date(task.reminderAt)
+    if (reminderAt <= new Date()) continue
+    const valid = task.notificationId ? await verifyReminderIdsExist([task.notificationId]) : []
+    if (valid.length) continue
+    const newId = await scheduleTaskReminder(task.id, task.title, reminderAt)
+    if (newId) {
+      await db.update(tasks).set({ notificationId: newId }).where(eq(tasks.id, task.id))
+    }
+  }
+
+  const allExams = await db.select().from(exams)
+  for (const exam of allExams) {
+    if (!exam.reminder) continue
+    const valid = exam.reminderId ? await verifyReminderIdsExist([exam.reminderId]) : []
+    if (valid.length) continue
+    const newId = await scheduleExamReminder(exam.id, exam.title, new Date(exam.date), exam.reminder)
+    if (newId) {
+      await db.update(exams).set({ reminderId: newId }).where(eq(exams.id, exam.id))
+    }
+  }
+}
+
 // ─── Reschedule all reminders on app startup ─────────────────────────────────
 // This ensures reminders are restored if they were cleared by the OS, permissions
 // changed, or other edge cases occurred. Verifies stored IDs before skipping.
@@ -243,13 +269,11 @@ export const rescheduleAllReminders = async (): Promise<void> => {
   try {
     const remindersEnabled = await getSetting<boolean>('remindersEnabled')
     if (!remindersEnabled) {
-      console.log('[notificationService] App reminders disabled, skipping reschedule')
       return
     }
 
     const hasPermission = await hasNotificationPermission()
     if (!hasPermission) {
-      console.log('[notificationService] No notification permission, skipping reschedule')
       // When permission is regained, all stored IDs become invalid
       // Clear them so they'll be rescheduled next time permission is granted
       return
@@ -270,16 +294,11 @@ export const rescheduleAllReminders = async (): Promise<void> => {
 
       if (validIds.length === storedIds.length && validIds.length > 0) {
         // All stored IDs verified as still scheduled, skip
-        console.log(`[notificationService] Verified ${validIds.length} active reminders for "${subject.name}"`)
         continue
       }
 
       // Stale or missing IDs detected, reschedule
       if (storedIds.length > 0) {
-        console.log(
-          `[notificationService] Stale reminder IDs detected for "${subject.name}", ` +
-          `rescheduling (had ${storedIds.length}, verified ${validIds.length})`
-        )
         // Cancel any partially valid IDs before rescheduling
         if (validIds.length > 0) {
           await cancelSubjectReminders(validIds)
@@ -291,39 +310,13 @@ export const rescheduleAllReminders = async (): Promise<void> => {
         const newIds = await scheduleSubjectReminders(subject)
         if (newIds.length > 0) {
           await storeReminderIds(subject.id, newIds)
-          console.log(`[notificationService] Rescheduled ${newIds.length} reminders for "${subject.name}"`)
         }
       } catch (err) {
-        console.error(`[notificationService] Failed to reschedule reminders for "${subject.name}":`, err)
+        console.error(`[notificationService] Failed to reschedule reminders for subject ${subject.id}:`, err)
       }
     }
-    // Reschedule one-time task reminders that are missing from the OS.
-    const allTasks = await db.select().from(tasks)
-    for (const task of allTasks) {
-      if (task.isCompleted || !task.reminderAt) continue
-      const reminderAt = new Date(task.reminderAt)
-      if (reminderAt <= new Date()) continue
-      const valid = task.notificationId ? await verifyReminderIdsExist([task.notificationId]) : []
-      if (valid.length) continue
-      const newId = await scheduleTaskReminder(task.id, task.title, reminderAt)
-      if (newId) {
-        await db.update(tasks).set({ notificationId: newId }).where(eq(tasks.id, task.id))
-      }
-    }
+    await rescheduleOneTimeReminders()
 
-    // Reschedule one-time exam reminders that are missing from the OS.
-    const allExams = await db.select().from(exams)
-    for (const exam of allExams) {
-      if (!exam.reminder) continue
-      const valid = exam.reminderId ? await verifyReminderIdsExist([exam.reminderId]) : []
-      if (valid.length) continue
-      const newId = await scheduleExamReminder(exam.id, exam.title, new Date(exam.date), exam.reminder)
-      if (newId) {
-        await db.update(exams).set({ reminderId: newId }).where(eq(exams.id, exam.id))
-      }
-    }
-
-    console.log('[notificationService] Rescheduling complete')
   } catch (err) {
     console.error('[notificationService] Error in rescheduleAllReminders:', err)
   }
@@ -335,23 +328,19 @@ export const rescheduleAllReminders = async (): Promise<void> => {
 // Returns count of subjects rescheduled.
 export const forceResyncAllReminders = async (): Promise<number> => {
   try {
-    console.log('[notificationService] Starting forced full reminder resync...')
     
     const remindersEnabled = await getSetting<boolean>('remindersEnabled')
     if (!remindersEnabled) {
-      console.log('[notificationService] App reminders disabled, cannot resync')
       return 0
     }
 
     const hasPermission = await hasNotificationPermission()
     if (!hasPermission) {
-      console.log('[notificationService] No notification permission, cannot resync')
       return 0
     }
 
     // Clear all scheduled notifications
     await cancelAllReminders()
-    console.log('[notificationService] Cleared all scheduled notifications')
 
     // Get all subjects
     const allSubjects = await db.select().from(subjects)
@@ -369,15 +358,15 @@ export const forceResyncAllReminders = async (): Promise<number> => {
         const newIds = await scheduleSubjectReminders(subject)
         if (newIds.length > 0) {
           await storeReminderIds(subject.id, newIds)
-          console.log(`[notificationService] Rescheduled ${newIds.length} reminders for "${subject.name}"`)
           rescheduledCount++
         }
       } catch (err) {
-        console.error(`[notificationService] Failed to resync reminders for "${subject.name}":`, err)
+        console.error(`[notificationService] Failed to resync reminders for subject ${subject.id}:`, err)
       }
     }
     
-    console.log(`[notificationService] Forced resync complete (${rescheduledCount} subjects rescheduled)`)
+    // cancelAllReminders() also removed task and exam reminders — restore them.
+    await rescheduleOneTimeReminders()
     return rescheduledCount
   } catch (err) {
     console.error('[notificationService] Error in forceResyncAllReminders:', err)
@@ -396,13 +385,11 @@ export const scheduleExamReminder = async (
   // Check if reminders are globally enabled
   const remindersEnabled = await getSetting<boolean>('remindersEnabled')
   if (!remindersEnabled) {
-    console.log('[notificationService] Reminders disabled globally, skipping exam reminder')
     return null
   }
 
   const hasPermission = await hasNotificationPermission()
   if (!hasPermission) {
-    console.log('[notificationService] No notification permission, skipping exam reminder')
     return null
   }
 
@@ -412,7 +399,6 @@ export const scheduleExamReminder = async (
 
   // Skip if trigger time is in the past
   if (triggerDate <= now) {
-    console.log(`[notificationService] Exam reminder time is in the past, skipping`)
     return null
   }
 
@@ -428,7 +414,6 @@ export const scheduleExamReminder = async (
         date: triggerDate,
       },
     })
-    console.log(`[notificationService] Scheduled exam reminder for "${examTitle}" (ID: ${id})`)
     return id
   } catch (err) {
     console.error('[notificationService] Failed to schedule exam reminder:', err)
@@ -441,7 +426,6 @@ export const cancelExamReminder = async (reminderId: string | null): Promise<voi
   if (!reminderId) return
   try {
     await Notifications.cancelScheduledNotificationAsync(reminderId)
-    console.log(`[notificationService] Cancelled exam reminder (ID: ${reminderId})`)
   } catch (err) {
     console.warn(`[notificationService] Failed to cancel exam reminder ${reminderId}:`, err)
   }

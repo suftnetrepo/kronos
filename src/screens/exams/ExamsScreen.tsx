@@ -1,6 +1,5 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { ScrollView } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Stack,
@@ -20,8 +19,6 @@ import { useColors } from "../../constants";
 import { useExams } from "../../hooks/useExams";
 import { useSubjects } from "../../hooks";
 import { Text, SwipeDeleteAction } from "../../components";
-import { FLOATING_TAB_BAR_HEIGHT } from "../../components/FloatingTabBar";
-import { AddFab } from "../../components/AddFab";
 import type { Exam } from "../../db/schema";
 import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
@@ -209,7 +206,6 @@ function SectionLabel({ label, count }: { label: string; count: number }) {
 export default function ExamsScreen() {
   const Colors = useColors();
   const statusBarStyle = useStatusBarStyle()
-  const insets = useSafeAreaInsets();
   const {
     data: allExams,
     loading,
@@ -422,15 +418,6 @@ export default function ExamsScreen() {
           </ScrollView>
         )}
 
-        {/* FAB — cleared above the floating tab bar's actual touchable area
-            (insets.bottom + its rendered height), not a guessed fixed value,
-            so taps near the bottom of the button don't land on the tab bar
-            underneath it. */}
-        <AddFab
-          bottom={insets.bottom + FLOATING_TAB_BAR_HEIGHT + 26}
-          accessibilityLabel="Add exam"
-          onPress={() => router.push("/add-exam" as any)}
-        />
       </Stack>
     </StyledPage>
   );

@@ -26,6 +26,7 @@ import {
   requestNotificationPermission,
   storeReminderIds,
 } from "../../services/notificationService";
+import { requestExactAlarmAccess } from "../../services/exactAlarmService";
 import { subjectService } from "../../services/subjectService";
 import type { Day } from "../../db/schema";
 import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
@@ -160,6 +161,7 @@ export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
         if (updated) {
           const newReminderIds = await scheduleSubjectReminders(updated);
           await storeReminderIds(subjectId, newReminderIds);
+          if (newReminderIds.length > 0) requestExactAlarmAccess().catch(() => {});
         }
       } else {
         // Clear reminder IDs if reminders are turned off
