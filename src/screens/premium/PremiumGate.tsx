@@ -122,7 +122,7 @@ export const PremiumBanner: React.FC<{
 
   return (
     <StyledPressable
-      horizontal alignItems="center" gap={12}
+      flexDirection="row" alignItems="center" gap={12}
       marginHorizontal={16} marginBottom={12}
       paddingVertical={12} paddingHorizontal={16}
       borderRadius={16}

@@ -20,6 +20,7 @@ import { examService } from "../../services/examService";
 import { useAppStore } from "../../stores";
 import { getCalendarDateState } from "../../utils/dateState";
 import type { Task, Subject, Exam, TaskType } from "../../db/schema";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 // Icon + label per task type — same mapping New Task uses for its type
 // picker, kept local since this is the only other place that needs it.
@@ -58,6 +59,7 @@ export function IconTile({ icon, color }: { icon: PremiumIconName; color: string
 
 export default function TaskDetailScreen({ id }: { id: string }) {
   const C = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const invalidate = useAppStore((s) => s.invalidateData);
   const [task, setTask] = useState<Task | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
@@ -123,7 +125,7 @@ export default function TaskDetailScreen({ id }: { id: string }) {
   return (
     <StyledPage
       showStatusBar
-      statusBarStyle="dark-content"
+      statusBarStyle={statusBarStyle}
       backgroundColor={C.bg}
     >
       <StyledPage.Header

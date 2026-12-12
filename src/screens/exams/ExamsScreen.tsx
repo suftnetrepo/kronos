@@ -21,7 +21,9 @@ import { useExams } from "../../hooks/useExams";
 import { useSubjects } from "../../hooks";
 import { Text, SwipeDeleteAction } from "../../components";
 import { FLOATING_TAB_BAR_HEIGHT } from "../../components/FloatingTabBar";
+import { AddFab } from "../../components/AddFab";
 import type { Exam } from "../../db/schema";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 // ─── Countdown badge helpers ───────────────────────────────────────────────────
 function countdownLabel(
@@ -186,7 +188,7 @@ function SectionLabel({ label, count }: { label: string; count: number }) {
       paddingBottom={8}
       marginHorizontal={8}
     >
-      <Text variant="label" color={Colors.textMuted} letterSpacing={0.5}>
+      <Text variant="section" color={Colors.textSection}>
         {label}
       </Text>
       <Stack
@@ -206,6 +208,7 @@ function SectionLabel({ label, count }: { label: string; count: number }) {
 // ─── Main screen ───────────────────────────────────────────────────────────────
 export default function ExamsScreen() {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const insets = useSafeAreaInsets();
   const {
     data: allExams,
@@ -260,7 +263,7 @@ export default function ExamsScreen() {
   return (
     <StyledPage
       showStatusBar
-      statusBarStyle={"dark-content"}
+      statusBarStyle={statusBarStyle}
       backgroundColor={Colors.bg}
     >
       <StyledPage.Header.Full>
@@ -423,33 +426,11 @@ export default function ExamsScreen() {
             (insets.bottom + its rendered height), not a guessed fixed value,
             so taps near the bottom of the button don't land on the tab bar
             underneath it. */}
-        <StyledPressable
-          position="absolute"
-          right={20}
+        <AddFab
           bottom={insets.bottom + FLOATING_TAB_BAR_HEIGHT + 26}
-          width={58}
-          height={58}
-          borderRadius={29}
-          backgroundColor={Colors.primary}
-          alignItems="center"
-          justifyContent="center"
+          accessibilityLabel="Add exam"
           onPress={() => router.push("/add-exam" as any)}
-          style={{
-            shadowColor: Colors.primaryDark,
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.35,
-            shadowRadius: 10,
-            elevation: 8,
-          }}
-        >
-          <StyledText
-            fontSize={28}
-            color={Colors.white}
-            style={{ lineHeight: 32 }}
-          >
-            +
-          </StyledText>
-        </StyledPressable>
+        />
       </Stack>
     </StyledPage>
   );

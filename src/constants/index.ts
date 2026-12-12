@@ -14,9 +14,7 @@ export const Fonts = {
   extraBold: 'PlusJakartaSans_800ExtraBold',
 } as const
 
-export const STORAGE_KEYS = {
-  THEME: 'kronos_theme',
-} as const
+export { STORAGE_KEYS } from './storageKeys'
 
 // Tab navigation routes - public paths (not route group syntax)
 export const TAB_ROUTES = {

@@ -6,6 +6,7 @@ import { router } from 'expo-router'
 import { addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, format } from 'date-fns'
 import { Text, PremiumIcon, ScreenHeader } from '../../components'
 import { useColors } from '../../constants'
+import { HOME_GUTTER, HOME_NAV_CLEARANCE } from '../../constants/homeLayout'
 import { useSubjects } from '../../hooks/useSubjects'
 import { useTasks } from '../../hooks/useTasks'
 import { useExams } from '../../hooks/useExams'
@@ -103,7 +104,7 @@ export default function CalendarScreen({ embedded = false }: Props = {}) {
         ))}
       </Stack>
 
-      <Text variant="title" color={C.textPrimary} marginTop={28}>
+      <Text variant="section" color={C.textSection} marginTop={28}>
         {isSameDay(selected, new Date()) ? 'Today' : format(selected, 'EEE, d MMM')}
       </Text>
       <Stack marginTop={12} gap={8}>
@@ -143,7 +144,7 @@ export default function CalendarScreen({ embedded = false }: Props = {}) {
 
   if (embedded) {
     return (
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: HOME_GUTTER, paddingTop: 4, paddingBottom: HOME_NAV_CLEARANCE }} showsVerticalScrollIndicator={false}>
         {content}
       </ScrollView>
     )

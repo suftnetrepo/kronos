@@ -2,7 +2,26 @@ import { palettes } from 'fluent-styles'
 
 export type ThemeKey = 'indigo' | 'ocean' | 'forest' | 'midnight' | 'rose'
 
+export type StudyStatKind = 'classes' | 'tasks' | 'dueToday'
+
+type StudyStatColors = { surface: string; icon: string; decoration: string; border: string }
+
+const lightStudyStats = {
+  classes: { surface: '#F1EDFC', icon: '#6945E8', decoration: '#EAE3FA', border: '#E8E0F6' },
+  tasks: { surface: '#EDF5FE', icon: '#3478F6', decoration: '#E3EFFB', border: '#DDEAF8' },
+  dueToday: { surface: '#FFF7E8', icon: '#E99A16', decoration: '#FDF0D9', border: '#F6EBD6' },
+} satisfies Record<StudyStatKind, StudyStatColors>
+
+const lightHomeColors = {
+  homeBg: '#F6F5FC',
+  homeCardShadow: '#26214D',
+  studyStats: lightStudyStats,
+}
+
 export interface AppColors {
+  homeBg:        string
+  homeCardShadow: string
+  studyStats:    Record<StudyStatKind, StudyStatColors>
   primary:       string
   primaryDark:   string
   primaryLight:  string
@@ -14,6 +33,7 @@ export interface AppColors {
   textPrimary:   string
   textSecondary: string
   textMuted:     string
+  textSection:   string
   textOnDark:    string
   border:        string
   borderFocus:   string
@@ -27,8 +47,12 @@ export interface AppColors {
   chipActive:    string
 }
 
+// Darker than the reference grey so 13 dp labels meet 4.5:1 on light surfaces.
+const lightSectionText = '#6F6F78'
+
 // ─── Indigo (default) ─────────────────────────────────────────────────────────
 export const IndigoTheme: AppColors = {
+  ...lightHomeColors,
   primary:       palettes.indigo[600],
   primaryDark:   palettes.indigo[800],
   primaryLight:  palettes.indigo[400],
@@ -40,6 +64,7 @@ export const IndigoTheme: AppColors = {
   textPrimary:   palettes.gray[900],
   textSecondary: palettes.gray[600],
   textMuted:     palettes.gray[400],
+  textSection:   lightSectionText,
   textOnDark:    palettes.white,
   border:        palettes.coolGray[200],
   borderFocus:   palettes.indigo[500],
@@ -54,6 +79,7 @@ export const IndigoTheme: AppColors = {
 
 // ─── Ocean ────────────────────────────────────────────────────────────────────
 export const OceanTheme: AppColors = {
+  ...lightHomeColors,
   primary:       palettes.blue[600],
   primaryDark:   palettes.blue[800],
   primaryLight:  palettes.blue[400],
@@ -65,6 +91,7 @@ export const OceanTheme: AppColors = {
   textPrimary:   palettes.blueGray[900],
   textSecondary: palettes.blueGray[600],
   textMuted:     palettes.blueGray[400],
+  textSection:   lightSectionText,
   textOnDark:    palettes.white,
   border:        palettes.blueGray[200],
   borderFocus:   palettes.blue[500],
@@ -79,6 +106,7 @@ export const OceanTheme: AppColors = {
 
 // ─── Forest ───────────────────────────────────────────────────────────────────
 export const ForestTheme: AppColors = {
+  ...lightHomeColors,
   primary:       palettes.green[700],
   primaryDark:   palettes.green[900],
   primaryLight:  palettes.green[500],
@@ -90,6 +118,7 @@ export const ForestTheme: AppColors = {
   textPrimary:   palettes.gray[900],
   textSecondary: palettes.gray[600],
   textMuted:     palettes.gray[400],
+  textSection:   lightSectionText,
   textOnDark:    palettes.white,
   border:        palettes.warmGray[200],
   borderFocus:   palettes.green[600],
@@ -104,6 +133,13 @@ export const ForestTheme: AppColors = {
 
 // ─── Midnight ─────────────────────────────────────────────────────────────────
 export const MidnightTheme: AppColors = {
+  homeBg: '#151728',
+  homeCardShadow: '#080912',
+  studyStats: {
+    classes: { surface: '#2A2240', icon: '#B6A0FF', decoration: '#342950', border: '#3B3057' },
+    tasks: { surface: '#1B2A40', icon: '#8BB9FF', decoration: '#23364F', border: '#2A3D58' },
+    dueToday: { surface: '#342A21', icon: '#F5BB62', decoration: '#403324', border: '#48382B' },
+  },
   primary:       palettes.violet[400],
   primaryDark:   palettes.violet[600],
   primaryLight:  palettes.violet[300],
@@ -115,6 +151,7 @@ export const MidnightTheme: AppColors = {
   textPrimary:   palettes.blueGray[50],
   textSecondary: palettes.blueGray[300],
   textMuted:     palettes.blueGray[500],
+  textSection:   '#96969F',
   textOnDark:    palettes.white,
   border:        palettes.blueGray[700],
   borderFocus:   palettes.violet[400],
@@ -130,6 +167,7 @@ export const MidnightTheme: AppColors = {
 
 // ─── Rose ─────────────────────────────────────────────────────────────────────
 export const RoseTheme: AppColors = {
+  ...lightHomeColors,
   primary:       palettes.rose[500],
   primaryDark:   palettes.rose[700],
   primaryLight:  palettes.rose[300],
@@ -141,6 +179,7 @@ export const RoseTheme: AppColors = {
   textPrimary:   palettes.gray[900],
   textSecondary: palettes.gray[600],
   textMuted:     palettes.gray[400],
+  textSection:   lightSectionText,
   textOnDark:    palettes.white,
   border:        palettes.pink[100],
   borderFocus:   palettes.rose[400],

@@ -1,5 +1,22 @@
 import type { Subject } from '../db/schema'
 
+export const SUBJECT_SLOT_MINUTES = 15
+export const SUBJECT_FIRST_MINUTE = 6 * 60
+export const SUBJECT_LAST_MINUTE = 22 * 60 + 45
+
+export function formatTimetableTime(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}
+
+export function subjectSlotDefaults(value?: string) {
+  const start = parseTime(value)
+  if (start == null || start < SUBJECT_FIRST_MINUTE || start >= SUBJECT_LAST_MINUTE || start % SUBJECT_SLOT_MINUTES !== 0) return null
+  return {
+    startTime: formatTimetableTime(start),
+    endTime: formatTimetableTime(Math.min(start + 60, SUBJECT_LAST_MINUTE)),
+  }
+}
+
 export type TimetableLayoutEvent = {
   subject: Subject
   startMinutes: number

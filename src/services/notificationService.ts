@@ -10,7 +10,8 @@ import { getSetting } from './settings.service'
 // Configure notification handler
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList:   true,
     shouldPlaySound: true,
     shouldSetBadge:  false,
   }),
@@ -80,22 +81,21 @@ export const scheduleSubjectReminders = async (subject: Subject): Promise<string
   const hasPermission = await hasNotificationPermission()
   if (!hasPermission) return []
 
-  const days    = subject.days.split(',') as Day[]
+  const days    = subject.days.split(',').map(d => d.trim().toUpperCase()).filter(Boolean) as Day[]
   const ids: string[] = []
 
   for (const day of days) {
     const [hours, minutes] = subject.startTime.split(':').map(Number)
     const reminderMinutes  = subject.reminder
 
-    // Calculate trigger time = class start - reminder minutes
-    let triggerHour   = hours
-    let triggerMinute = minutes - reminderMinutes
-
-    if (triggerMinute < 0) {
-      triggerMinute += 60
-      triggerHour   -= 1
-    }
-    if (triggerHour < 0) triggerHour = 23
+    // Trigger = class start - reminder minutes. If that crosses midnight the
+    // reminder belongs to the previous weekday (e.g. Mon 00:10 -> Sun 23:40).
+    const total = hours * 60 + minutes - reminderMinutes
+    const dayShift = Math.floor(total / 1440)
+    const wrapped = ((total % 1440) + 1440) % 1440
+    const triggerHour = Math.floor(wrapped / 60)
+    const triggerMinute = wrapped % 60
+    const weekday = ((DAY_TO_WEEKDAY[day] - 1 + dayShift + 7) % 7) + 1
 
     const id = await Notifications.scheduleNotificationAsync({
       content: {
@@ -108,7 +108,7 @@ export const scheduleSubjectReminders = async (subject: Subject): Promise<string
       },
       trigger: {
         type:    Notifications.SchedulableTriggerInputTypes.WEEKLY,
-        weekday: DAY_TO_WEEKDAY[day],
+        weekday,
         hour:    triggerHour,
         minute:  triggerMinute,
       },
@@ -155,6 +155,13 @@ export const cancelSubjectReminders = async (notificationIds: string[]): Promise
   } catch (err) {
     console.error('[notificationService] Error in cancelSubjectReminders:', err)
   }
+}
+
+// ─── Cancel the reminders currently stored for a subject ─────────────────────
+// Used before editing (the new ones are scheduled afterwards) and before deleting.
+export const cancelStoredSubjectReminders = async (subjectId: string): Promise<void> => {
+  const ids = await getStoredReminderIds(subjectId)
+  if (ids.length > 0) await cancelSubjectReminders(ids)
 }
 
 // ─── Cancel all app notifications ────────────────────────────────────────────

@@ -22,6 +22,7 @@ import { subjectService } from "../../services/subjectService";
 import { taskService } from "../../services/taskService";
 import type { Exam, Subject, Task } from "../../db/schema";
 import { getCalendarDateState } from "../../utils/dateState";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 const formatExamDate = (d: Date) =>
   d.toLocaleDateString(undefined, {
@@ -35,6 +36,7 @@ const formatTaskDue = (d: Date) =>
 
 export default function ExamDetailScreen({ id }: { id: string }) {
   const C = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const invalidate = useAppStore((s) => s.invalidateData);
   const [exam, setExam] = useState<Exam | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
@@ -100,7 +102,7 @@ export default function ExamDetailScreen({ id }: { id: string }) {
   return (
     <StyledPage
       showStatusBar
-      statusBarStyle="dark-content"
+      statusBarStyle={statusBarStyle}
       backgroundColor={C.bg}
     >
       <StyledPage.Header
@@ -211,8 +213,8 @@ export default function ExamDetailScreen({ id }: { id: string }) {
 
         {/* Study progress */}
         <Text
-          variant="body"
-          color={C.textMuted}
+          variant="section"
+          color={C.textSection}
           marginTop={8}
           marginHorizontal={8}
           marginBottom={12}
@@ -262,8 +264,8 @@ export default function ExamDetailScreen({ id }: { id: string }) {
         {topics.length ? (
           <>
             <Text
-              variant="body"
-              color={C.textMuted}
+              variant="section"
+              color={C.textSection}
               marginTop={8}
               marginHorizontal={8}
               marginBottom={12}
@@ -320,7 +322,7 @@ export default function ExamDetailScreen({ id }: { id: string }) {
           marginHorizontal={8}
           marginBottom={12}
         >
-          <Text variant="body" color={C.textMuted}>
+          <Text variant="section" color={C.textSection}>
             Study plan
           </Text>
 

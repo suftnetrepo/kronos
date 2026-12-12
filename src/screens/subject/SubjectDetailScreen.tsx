@@ -10,6 +10,7 @@ import { examService } from "../../services/examService";
 import type { Subject, Task, Exam, Day } from "../../db/schema";
 import { DAYS, DAY_FULL } from "../../db/schema";
 import { getCalendarDateState } from "../../utils/dateState";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 const formatExamDate = (value: Date) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -49,6 +50,7 @@ const relativeLabel = (date: Date, now = new Date()) => {
 
 export default function SubjectDetailScreen({ id }: { id: string }) {
   const C = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const [subject, setSubject] = useState<Subject | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -103,7 +105,7 @@ export default function SubjectDetailScreen({ id }: { id: string }) {
   return (
     <StyledPage
       showStatusBar
-      statusBarStyle="dark-content"
+      statusBarStyle={statusBarStyle}
       backgroundColor={C.bg}
     >
       <StyledPage.Header
@@ -286,7 +288,7 @@ export default function SubjectDetailScreen({ id }: { id: string }) {
           marginBottom={10}
         >
           <Stack>
-            <Text variant="body" color={C.textMuted}>
+            <Text variant="section" color={C.textSection}>
               Schedule
             </Text>
             <Text variant="caption" color={C.textMuted}>
@@ -294,7 +296,7 @@ export default function SubjectDetailScreen({ id }: { id: string }) {
             </Text>
           </Stack>
           <StyledPressable onPress={() => router.push("/timetable" as any)}>
-            <Text variant="label" color={C.primary}>
+            <Text variant="section" color={C.textSection}>
               Timetable
             </Text>
           </StyledPressable>
@@ -349,7 +351,7 @@ export default function SubjectDetailScreen({ id }: { id: string }) {
           marginBottom={10}
         >
           <Stack>
-            <Text variant="body" color={C.textMuted}>
+            <Text variant="section" color={C.textSection}>
               Tasks
             </Text>
             <Text variant="caption" color={C.textMuted}>
@@ -469,7 +471,7 @@ export default function SubjectDetailScreen({ id }: { id: string }) {
           marginBottom={10}
         >
           <Stack>
-            <Text variant="body" color={C.textMuted}>
+            <Text variant="section" color={C.textSection}>
               Upcoming exam
             </Text>
             <Text variant="caption" color={C.textMuted}>

@@ -25,6 +25,7 @@ import { useExams } from "../../hooks/useExams";
 import { useSubjects } from "../../hooks";
 import { usePremium } from "../../hooks/usePremium";
 import { requestNotificationPermission } from "../../services/notificationService";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 // A real full screen (pushed via router), not a Popup/Modal — a transparent
 // RN Modal combined with an autofocused TextInput has a real-device-only
@@ -34,6 +35,7 @@ import { requestNotificationPermission } from "../../services/notificationServic
 // there's nothing for the keyboard to desync with.
 export function AddExamSheet() {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { create, data: allExams } = useExams();
   const { data: subjects, refetch: refetchSubjects } = useSubjects();
   const premium = usePremium();
@@ -138,7 +140,7 @@ export function AddExamSheet() {
   ]);
 
   return (
-    <StyledPage showStatusBar backgroundColor={Colors.bg}>
+    <StyledPage showStatusBar statusBarStyle={statusBarStyle} backgroundColor={Colors.bg}>
       {/* Header */}
       <StyledPage.Header.Full>
         <ModalFormHeader

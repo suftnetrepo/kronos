@@ -20,7 +20,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   lockEnabled: false,
   biometricEnabled: false,
   remindersEnabled: true,
-  defaultTab: 'today',
+  defaultTab: 'timetable',
   bootReady: false,
 
   // Hydrate from DB on app start

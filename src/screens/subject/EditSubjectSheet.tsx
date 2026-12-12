@@ -22,13 +22,13 @@ import { useSubjects } from "../../hooks";
 import { useAppStore } from "../../stores";
 import {
   scheduleSubjectReminders,
-  cancelSubjectReminders,
+  cancelStoredSubjectReminders,
   requestNotificationPermission,
   storeReminderIds,
-  getStoredReminderIds,
 } from "../../services/notificationService";
 import { subjectService } from "../../services/subjectService";
 import type { Day } from "../../db/schema";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 interface EditSubjectSheetProps {
   subjectId: string;
@@ -53,6 +53,7 @@ const TIME_OPTIONS: DropdownOptionItem[] = Array.from(
 // entirely.
 export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { update, remove } = useSubjects();
   const { invalidateData } = useAppStore();
 
@@ -140,10 +141,7 @@ export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
     const id = loaderService.show({ label: "Saving…", variant: "spinner" });
     try {
       // Cancel old reminders before saving
-      const oldReminderIds = await getStoredReminderIds(subjectId);
-      if (oldReminderIds.length > 0) {
-        await cancelSubjectReminders(oldReminderIds);
-      }
+      await cancelStoredSubjectReminders(subjectId);
 
       await update(subjectId, {
         name: name.trim(),
@@ -207,10 +205,7 @@ export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
     });
     try {
       // Cancel reminders before deleting
-      const reminderIds = await getStoredReminderIds(subjectId);
-      if (reminderIds.length > 0) {
-        await cancelSubjectReminders(reminderIds);
-      }
+      await cancelStoredSubjectReminders(subjectId);
 
       await remove(subjectId);
       toastService.success("Subject deleted");
@@ -225,7 +220,7 @@ export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
   if (!loaded) return null;
 
   return (
-    <StyledPage showStatusBar backgroundColor={Colors.bg}>
+    <StyledPage showStatusBar statusBarStyle={statusBarStyle} backgroundColor={Colors.bg}>
       {/* Header */}
       <StyledPage.Header.Full>
         <ModalFormHeader
@@ -460,8 +455,8 @@ export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
             </Stack>
           )}
 
-          {/* Delete — moved to swipe action on card */}
-          {/* <StyledDivider
+          {/* Delete — the swipe-to-delete card is no longer used anywhere, so this is the only way to remove a subject */}
+          <StyledDivider
             borderBottomColor={Colors.border}
             marginVertical={16}
           />
@@ -470,12 +465,14 @@ export function EditSubjectSheet({ subjectId }: EditSubjectSheetProps) {
             borderRadius={14}
             backgroundColor={Colors.error + "12"}
             alignItems="center"
+            accessibilityRole="button"
+            accessibilityLabel="Delete subject"
             onPress={handleDelete}
           >
             <Text variant="button" color={Colors.error}>
               🗑️ Delete Subject
             </Text>
-          </StyledPressable> */}
+          </StyledPressable>
         </StyledForm>
       </ScrollView>
     </StyledPage>

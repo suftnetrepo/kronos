@@ -54,6 +54,7 @@ function RootLayoutNav() {
       <Stack.Screen name="subject/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="exam/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="calendar" options={{ headerShown: false }} />
+      <Stack.Screen name="personalisation" options={{ headerShown: false }} />
       <Stack.Screen
         name="premium"
         options={{ presentation: "modal", headerShown: false }}

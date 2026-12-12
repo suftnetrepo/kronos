@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { ScrollView } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   Stack,
   StyledPressable,
@@ -27,19 +27,13 @@ import {
   storeReminderIds,
 } from "../../services/notificationService";
 import type { Day } from "../../db/schema";
+import { formatTimetableTime, SUBJECT_FIRST_MINUTE, SUBJECT_LAST_MINUTE, SUBJECT_SLOT_MINUTES, subjectSlotDefaults } from "../../utils/timetableLayout";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 const TIME_OPTIONS: DropdownOptionItem[] = Array.from(
-  { length: 24 * 4 },
-  (_, i) => {
-    const h = Math.floor(i / 4);
-    const m = (i % 4) * 15;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  },
+  { length: (SUBJECT_LAST_MINUTE - SUBJECT_FIRST_MINUTE) / SUBJECT_SLOT_MINUTES + 1 },
+  (_, i) => formatTimetableTime(SUBJECT_FIRST_MINUTE + i * SUBJECT_SLOT_MINUTES),
 )
-  .filter((t) => {
-    const [h] = t.split(":").map(Number);
-    return h >= 6 && h <= 22;
-  })
   .map((t) => ({ value: t, label: t }));
 
 // A real full screen (pushed via router), not a Popup/Modal — see
@@ -48,18 +42,25 @@ const TIME_OPTIONS: DropdownOptionItem[] = Array.from(
 // entirely.
 export function AddSubjectSheet() {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { create, data: allSubjects } = useSubjects();
   const { selectedDay } = useAppStore();
   const premium = usePremium();
+  const params = useLocalSearchParams<{ day?: string; startTime?: string }>();
+  const initialDay = DAYS.find(day => day === params.day);
+  const slot = subjectSlotDefaults(params.startTime);
+  const returnTo = initialDay && slot
+    ? `/add-subject?day=${initialDay}&startTime=${encodeURIComponent(slot.startTime)}`
+    : "/add-subject";
 
   // Form state
   const [name, setName] = useState("");
   const [teacher, setTeacher] = useState("");
   const [room, setRoom] = useState("");
   const [color, setColor] = useState<string>(SUBJECT_COLORS[0]);
-  const [selectedDays, setSelectedDays] = useState<Day[]>([selectedDay as Day]);
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("10:00");
+  const [selectedDays, setSelectedDays] = useState<Day[]>([initialDay ?? selectedDay]);
+  const [startTime, setStartTime] = useState(slot?.startTime ?? "09:00");
+  const [endTime, setEndTime] = useState(slot?.endTime ?? "10:00");
   const [reminder, setReminder] = useState<number | null>(null);
   const [reminderOn, setReminderOn] = useState(false);
   const [touched, setTouched] = useState({ name: false });
@@ -123,7 +124,7 @@ export function AddSubjectSheet() {
       // successful upgrade instead of dropping the user back on Today.
       router.push({
         pathname: "/premium",
-        params: { reason: "subjects", returnTo: "/add-subject" },
+        params: { reason: "subjects", returnTo },
       } as any);
       return;
     }
@@ -157,6 +158,7 @@ export function AddSubjectSheet() {
       loaderService.hide(id);
     }
   }, [
+    returnTo,
     premium,
     allSubjects,
     isValid,
@@ -173,7 +175,7 @@ export function AddSubjectSheet() {
   ]);
 
   return (
-    <StyledPage showStatusBar backgroundColor={Colors.bg}>
+    <StyledPage showStatusBar statusBarStyle={statusBarStyle} backgroundColor={Colors.bg}>
       {/* Header */}
 
       <StyledPage.Header.Full>

@@ -1,6 +1,6 @@
 import React from 'react';
 import Svg,{Path,Circle,Rect,Line} from 'react-native-svg';
-export type PremiumIconName='home'|'tasks'|'exam'|'more'|'settings'|'plus'|'check'|'book'|'study'|'assignment'|'calendar'|'clock'|'chevron'|'close'|'location';
+export type PremiumIconName='home'|'tasks'|'exam'|'more'|'settings'|'plus'|'check'|'book'|'book-open'|'study'|'assignment'|'calendar'|'clock'|'chevron'|'close'|'location';
 export function PremiumIcon({name,size=22,color='#111827',strokeWidth=1.9}:{name:PremiumIconName,size?:number,color?:string,strokeWidth?:number}){
  const p={stroke:color,strokeWidth,strokeLinecap:'round' as const,strokeLinejoin:'round' as const};
  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -12,6 +12,7 @@ export function PremiumIcon({name,size=22,color='#111827',strokeWidth=1.9}:{name
  {name==='plus'&&<><Line x1="12" y1="5" x2="12" y2="19" {...p}/><Line x1="5" y1="12" x2="19" y2="12" {...p}/></>}
  {name==='check'&&<Path d="m5 12.5 4.2 4.2L19 7" {...p}/>} 
  {name==='book'&&<><Path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12v16H7a2.5 2.5 0 0 0-2.5 2.5z" {...p}/><Path d="M4.5 5.5v16" {...p}/></>}
+ {name==='book-open'&&<Path d="M12 6.5c-2.5-2-5.7-2.5-9-1.5v13c3.3-1 6.5-.5 9 1.5 2.5-2 5.7-2.5 9-1.5V5c-3.3-1-6.5-.5-9 1.5Zm0 0v13" {...p}/>}
  {name==='study'&&<><Circle cx="12" cy="12" r="8.5" {...p}/><Path d="M9 9.5h6M9 12.5h6M9 15.5h3" {...p}/></>}
  {name==='assignment'&&<><Rect x="5" y="4" width="14" height="17" rx="2" {...p}/><Path d="M9 8h6M9 12h6M9 16h4" {...p}/></>}
  {name==='calendar'&&<><Rect x="4" y="5.5" width="16" height="15" rx="2.5" {...p}/><Line x1="8" y1="3.5" x2="8" y2="7.5" {...p}/><Line x1="16" y1="3.5" x2="16" y2="7.5" {...p}/><Line x1="4" y1="10" x2="20" y2="10" {...p}/></>}

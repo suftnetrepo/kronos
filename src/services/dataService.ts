@@ -26,7 +26,6 @@ export const dataService = {
     await db.insert(settings).values({
       id: 'singleton',
       firstDayOfWeek: 'MON',
-      defaultTab: 'today',
       updatedAt: new Date(),
     })
   },

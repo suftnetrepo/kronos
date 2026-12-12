@@ -22,8 +22,9 @@ import {
   actionSheetService,
 } from "fluent-styles";
 import { Text } from "../../components";
-import { useColors, THEMES, TAB_ROUTES, type TabName } from "../../constants";
+import { useColors, THEMES } from "../../constants";
 import { THEME_META } from "../../constants/themes";
+import { HOME_SCREENS } from "../../constants/homeScreens";
 import { THEME_ICONS } from "../../constants/icons";
 import type { ThemeKey } from "../../constants";
 import { useThemeStore, useAppStore, useSettingsStore } from "../../stores";
@@ -43,13 +44,14 @@ import {
   getLastImport,
   performUndoImport,
 } from "../../services/timetableShareService";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 const SectionHeader: React.FC<{ label: string }> = ({ label }) => {
   const Colors = useColors();
   return (
     <Text
-      variant="overline"
-      color={Colors.textMuted}
+      variant="section"
+      color={Colors.textSection}
       paddingHorizontal={20}
       paddingTop={24}
       paddingBottom={8}
@@ -61,6 +63,7 @@ const SectionHeader: React.FC<{ label: string }> = ({ label }) => {
 
 export default function SettingsScreen() {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { themeKey, setTheme } = useThemeStore();
   const { invalidateData } = useAppStore();
   const premium = usePremium();
@@ -246,7 +249,7 @@ export default function SettingsScreen() {
   }, [premium, themeKey, setTheme]);
 
   return (
-    <StyledPage showStatusBar    statusBarStyle={"dark-content"} backgroundColor={Colors.bg}>
+    <StyledPage showStatusBar    statusBarStyle={statusBarStyle} backgroundColor={Colors.bg}>
       <StyledPage.Header.Full>
            {/* Settings is a root tab — no back button, matching Today/Tasks/Exams. */}
       <Stack paddingHorizontal={16} paddingBottom={4}>
@@ -478,8 +481,8 @@ export default function SettingsScreen() {
           </StyledPressable>
         </StyledCard>
 
-        {/* ── Navigation ────────────────────────────────────────────── */}
-        <SectionHeader label="Navigation" />
+        {/* ── Personalisation ───────────────────────────────────────── */}
+        <SectionHeader label="Personalisation" />
         <StyledCard
           shadow="light"
           marginHorizontal={16}
@@ -489,57 +492,28 @@ export default function SettingsScreen() {
           borderColor={Colors.border}
           overflow="hidden"
         >
-          <Stack
-            horizontal
+          <StyledPressable
+            flexDirection="row"
             alignItems="center"
             gap={14}
             paddingHorizontal={20}
             paddingVertical={14}
+            accessibilityRole="button"
+            accessibilityLabel="Home screen"
+            onPress={() => router.push("/personalisation" as any)}
           >
             <Stack flex={1} gap={2}>
               <Text variant="subtitle" color={Colors.textPrimary}>
-                Default start tab
+                Home screen
               </Text>
               <Text variant="bodySmall" color={Colors.textMuted}>
-                Which tab opens on app launch
+                {HOME_SCREENS.find((screen) => screen.value === appSettings.defaultTab)?.label} opens when you select Home
               </Text>
             </Stack>
-          </Stack>
-
-          {/* Today/Timetable/Calendar — the three panes of the Home hub */}
-          {([
-            ['today', 'Today'],
-            ['timetable', 'Timetable'],
-            ['calendar', 'Calendar'],
-          ] as const).map(([key, label], i) => (
-            <React.Fragment key={key}>
-              {i > 0 && <StyledDivider height={0.3} borderBottomColor={Colors.border} />}
-              <StyledPressable
-                flexDirection="row"
-                alignItems="center"
-                gap={14}
-                paddingHorizontal={20}
-                paddingVertical={14}
-                onPress={async () => {
-                  await appSettings.setDefaultTab(key)
-                  router.replace(TAB_ROUTES.index)
-                }}
-                backgroundColor={appSettings.defaultTab === key ? Colors.primary + '15' : 'transparent'}
-              >
-                <Stack flex={1} gap={2}>
-                  <Text
-                    variant="subtitle"
-                    color={appSettings.defaultTab === key ? Colors.primary : Colors.textPrimary}
-                  >
-                    {label}
-                  </Text>
-                </Stack>
-                {appSettings.defaultTab === key && (
-                  <Checkmark size={18} color={Colors.primary} strokeWidth={2} />
-                )}
-              </StyledPressable>
-            </React.Fragment>
-          ))}
+            <StyledText fontSize={16} color={Colors.textMuted}>
+              ›
+            </StyledText>
+          </StyledPressable>
         </StyledCard>
 
         {/* ── Timetable ─────────────────────────────────────────────── */}

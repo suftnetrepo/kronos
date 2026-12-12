@@ -1,117 +1,62 @@
-import React, { useEffect, useState } from "react";
-import { ScrollView } from "react-native";
-import { Stack, StyledPressable, StyledPage } from "fluent-styles";
-import { Text, PremiumIcon } from "../../components";
-import type { PremiumIconName } from "../../components/PremiumIcon";
-import { useColors } from "../../constants";
-import { useSettingsStore } from "../../stores";
-import TodayScreen from "./TodayScreen";
-import HomeTimetableView from "./HomeTimetableView";
-import CalendarScreen from "../calendar/CalendarScreen";
+import React from 'react'
+import { Pressable, View } from 'react-native'
+import { StyledPage } from 'fluent-styles'
+import { Text, PremiumIcon } from '../../components'
+import { useColors } from '../../constants'
+import { HOME_GUTTER } from '../../constants/homeLayout'
+import { useAppStore, useThemeStore } from '../../stores'
+import { useHomePane } from '../../hooks/useHomePane'
+import TodayScreen from './TodayScreen'
+import HomeTimetableView from './HomeTimetableView'
+import CalendarScreen from '../calendar/CalendarScreen'
+import { openHomeScreenMenu } from './HomeScreenMenu'
 
 const greetingFor = (hour: number) =>
-  hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
-const VIEWS: [ViewKey, PremiumIconName, string][] = [
-  ["today", "home", "Today"],
-  ["timetable", "clock", "Timetable"],
-  ["calendar", "calendar", "Calendar"],
-];
-type ViewKey = "today" | "timetable" | "calendar";
+function SwitchButton() {
+  const C = useColors()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Switch Home screen" hitSlop={6}
+      onPress={openHomeScreenMenu}
+      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bgCard, borderWidth: 1, borderColor: C.border }}>
+      <PremiumIcon name="more" size={17} color={C.textSecondary} />
+    </Pressable>
+  )
+}
 
 /**
- * The Home planning hub: a compact header + a Today/Timetable/Calendar
- * selector, with exactly one of the three existing screens mounted below.
- * Each pane owns its own scroll and stays untouched functionally — this
- * component only owns the header and which pane is currently visible.
+ * Home shows exactly one screen: the saved Home screen preference, unless the
+ * user temporarily opened another one from the header menu.
  */
 export default function HomePlanningScreen() {
-  const C = useColors();
-  const defaultTab = useSettingsStore((s) => s.defaultTab);
-  const [view, setView] = useState<ViewKey>("today");
-
-  // Reflect the persisted Default Start Tab (Settings → Navigation) as the
-  // visible pane. `defaultTab` only changes on cold-launch hydrate or when
-  // the user picks a new default in Settings — never from switching panes
-  // here — so this can't fight a manual tap on Today/Timetable/Calendar.
-  useEffect(() => {
-    setView(defaultTab);
-  }, [defaultTab]);
+  const C = useColors()
+  const isMidnight = useThemeStore(s => s.themeKey === 'midnight')
+  const view = useHomePane()
+  const setView = useAppStore(s => s.setHomePane)
 
   return (
-    <StyledPage
-      showStatusBar
-      statusBarStyle={"dark-content"}
-      backgroundColor={C.bg}
-    >
-      <StyledPage.Header.Full>
-        <Stack paddingHorizontal={20}>
-          <Text variant="title" fontSize={22} color={C.textPrimary}>
-            {greetingFor(new Date().getHours())} 👋
-          </Text>
-          <Text variant="bodySmall" color={C.textSecondary} marginTop={2}>
-            Stay focused. You've got this!
-          </Text>
-        </Stack>
-      </StyledPage.Header.Full>
-      <Stack paddingHorizontal={20} paddingBottom={8}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ flexGrow: 1 }}
-        >
-          <Stack
-            flexDirection="row"
-            backgroundColor={C.bgCard}
-            padding={4}
-            borderRadius={15}
-            borderWidth={1}
-            borderColor={C.border}
-            gap={2}
-            marginTop={16}
-          >
-            {VIEWS.map(([key, icon, label]) => {
-              const active = view === key;
-              return (
-                <StyledPressable
-                  key={key}
-                  flexDirection="row"
-                  alignItems="center"
-                  justifyContent="center"
-                  gap={6}
-                  minHeight={44}
-                  paddingHorizontal={16}
-                  borderRadius={11}
-                  backgroundColor={active ? C.primary : "transparent"}
-                  onPress={() => setView(key)}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: active }}
-                >
-                  <PremiumIcon
-                    name={icon}
-                    size={15}
-                    color={active ? C.white : C.textSecondary}
-                  />
-                  <Text
-                    fontSize={13}
-                    fontWeight="700"
-                    color={active ? C.white : C.textSecondary}
-                  >
-                    {label}
-                  </Text>
-                </StyledPressable>
-              );
-            })}
-          </Stack>
-        </ScrollView>
-      </Stack>
+    <StyledPage flex={1} showStatusBar statusBarStyle={isMidnight ? 'light-content' : 'dark-content'} backgroundColor={view === 'today' ? C.homeBg : C.bg}>
+      <View style={{ paddingHorizontal: HOME_GUTTER, paddingTop: 6, paddingBottom: view === 'today' ? 8 : 2 }}>
+        {view === 'today' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 10 }}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text variant="title" style={{ fontSize: 22, lineHeight: 29 }} color={C.textPrimary}>{greetingFor(new Date().getHours())} 👋</Text>
+              <Text variant="bodySmall" color={C.textSecondary}>Stay focused. You've got this!</Text>
+            </View>
+            <SwitchButton />
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36, marginBottom: 4 }}>
+            <Text variant="title" color={C.textPrimary}>{view === 'timetable' ? 'Timetable' : 'Calendar'}</Text>
+            <SwitchButton />
+          </View>
+        )}
+      </View>
 
-      {view === "today" ? (
-        <TodayScreen embedded onViewTimetable={() => setView("timetable")} />
-      ) : null}
-      {view === "timetable" ? <HomeTimetableView /> : null}
-      {view === "calendar" ? <CalendarScreen embedded /> : null}
+      {view === 'today' && <TodayScreen embedded onViewTimetable={() => setView('timetable')} />}
+      {view === 'timetable' && <HomeTimetableView />}
+      {view === 'calendar' && <CalendarScreen embedded />}
     </StyledPage>
-  );
+  )
 }

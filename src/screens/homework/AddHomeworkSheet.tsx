@@ -17,6 +17,7 @@ import { useHomework, useSubjects } from "../../hooks";
 import { useAppStore } from "../../stores";
 import { usePremium } from "../../hooks/usePremium";
 import type { Subject } from "../../db/schema";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 // A real full screen (pushed via router), not a Modal — see AddExamSheet
 // for why: a transparent RN Modal + a focused TextInput has a
@@ -24,6 +25,7 @@ import type { Subject } from "../../db/schema";
 // entirely.
 export function AddHomeworkSheet() {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { create, data: allHomework } = useHomework();
   const { data: subjects, refetch: refetchSubjects } = useSubjects();
   const { invalidateData } = useAppStore();
@@ -111,7 +113,7 @@ export function AddHomeworkSheet() {
   ]);
 
   return (
-    <StyledPage showStatusBar backgroundColor={Colors.bg}>
+    <StyledPage showStatusBar statusBarStyle={statusBarStyle} backgroundColor={Colors.bg}>
       {/* Header */}
       <StyledPage.Header.Full>
         <Stack

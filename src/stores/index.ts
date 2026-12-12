@@ -1,7 +1,7 @@
 import { create }      from 'zustand'
 import * as SecureStore from 'expo-secure-store'
 import type { ThemeKey } from '../constants/themes'
-import { STORAGE_KEYS }  from '../constants'
+import { STORAGE_KEYS }  from '../constants/storageKeys'
 import type { PremiumPlan } from '../services/premiumService'
 
 // ─── Theme store ──────────────────────────────────────────────────────────────
@@ -29,9 +29,14 @@ export const useThemeStore = create<ThemeState>((set) => ({
 // ─── App store — selected day, data version ───────────────────────────────────
 
 type DayKey = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'
+export type HomePane = 'today' | 'timetable' | 'calendar'
 
 interface AppState {
   selectedDay:    DayKey
+  /** Temporary Home screen chosen from the Home header menu. Never persisted;
+   *  null means "show the saved Home screen preference". */
+  homePane: HomePane | null
+  setHomePane: (pane: HomePane | null) => void
   dataVersion:    number
   setSelectedDay: (day: DayKey) => void
   invalidateData: () => void
@@ -44,6 +49,8 @@ const getTodayKey = (): DayKey => {
 
 export const useAppStore = create<AppState>((set) => ({
   selectedDay:    getTodayKey(),
+  homePane: null,
+  setHomePane: (homePane) => set({ homePane }),
   dataVersion:    0,
   setSelectedDay: (day) => set({ selectedDay: day }),
   invalidateData: ()    => set((s) => ({ dataVersion: s.dataVersion + 1 })),

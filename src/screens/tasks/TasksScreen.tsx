@@ -15,6 +15,7 @@ import { useTasks } from "../../hooks/useTasks";
 import { useSubjects } from "../../hooks/useSubjects";
 import { isSameLocalDay, nextLocalDay } from "../../utils/dateState";
 import type { Task, TaskType, Subject } from "../../db/schema";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
 
 const TASK_TYPES: TaskType[] = ["task", "homework", "study", "assignment"];
 const FILTERS = ["all", "today", "upcoming", "completed"] as const;
@@ -243,7 +244,7 @@ function SectionLabel({
     >
       <Stack flexDirection="row" alignItems="center" gap={7}>
         <PremiumIcon name="check" size={13} color={C.success} />
-        <Text variant="label" color={C.textPrimary}>
+        <Text variant="section" color={C.textSection}>
           {label}
         </Text>
       </Stack>
@@ -256,6 +257,7 @@ function SectionLabel({
 
 export default function TasksScreen() {
   const C = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { data, complete } = useTasks();
   const { data: subjects } = useSubjects();
   const [filter, setFilter] = useState<Filter>("all");
@@ -333,7 +335,7 @@ export default function TasksScreen() {
   return (
     <StyledPage
       showStatusBar
-      statusBarStyle="dark-content"
+      statusBarStyle={statusBarStyle}
       backgroundColor={C.bg}
     >
       <StyledPage.Header.Full>

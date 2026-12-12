@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react'
-import { ScrollView } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { Stack, StyledPressable, StyledPage, StyledDivider } from 'fluent-styles'
 import { useRouter } from 'expo-router'
 import { Text, PremiumIcon } from '../../components'
+import { StudyStatCard } from '../../components/StudyStatCard'
 import { useColors } from '../../constants'
+import { HOME_GUTTER, HOME_NAV_CLEARANCE } from '../../constants/homeLayout'
 import { useSubjects } from '../../hooks/useSubjects'
 import { useTasks } from '../../hooks/useTasks'
 import { useExams } from '../../hooks/useExams'
@@ -13,6 +15,14 @@ import { isSameLocalDay, getCalendarDateState } from '../../utils/dateState'
 const toMinutes = (value: string) => { const [h, m] = value.split(':').map(Number); return h * 60 + m }
 const greetingFor = (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening')
 const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const roomLabel = (room?: string | null) => {
+  const value = room?.trim() ?? ''
+  return /^(?:room\s+)+/i.test(value)
+    ? value.replace(/^(?:room\s+)+/i, 'Room ')
+    : /^\d/.test(value) ? `Room ${value}` : value
+}
+const CARD_RADIUS = 16
+const BORDER_WIDTH = StyleSheet.hairlineWidth
 
 // ── Countdown formatting ────────────────────────────────────────────────────
 // Human-readable label for a class that's still today (minutes-based, since
@@ -109,13 +119,20 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
   const examState = nextExam ? getCalendarDateState(new Date(nextExam.date), now) : null
 
   const priorityColor = (p: string) => (p === 'high' ? C.error : p === 'medium' ? C.warning : C.success)
+  const surfaceShadow = {
+    shadowColor: C.homeCardShadow,
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  }
+  const listSurface = { ...surfaceShadow, backgroundColor: C.bgCard, borderRadius: CARD_RADIUS, marginBottom: 14 }
 
-  const STATS: [string, number, any][] = [
-    ['Classes', classes.length, 'book'],
-    ['Tasks', todayTasks.length, 'tasks'],
-    ['Due today', due.length, 'clock'],
-  ]
-  const STAT_TINTS = [C.primary, C.info, C.warning]
+  const STATS = [
+    ['classes', 'Classes', classes.length],
+    ['tasks', 'Tasks', todayTasks.length],
+    ['dueToday', 'Due today', due.length],
+  ] as const
 
   const goTimetable = () => (onViewTimetable ? onViewTimetable() : router.push('/timetable' as any))
 
@@ -132,38 +149,38 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
         </Stack>
       ) : null}
 
+      {/* ── Daily summary ─────────────────────────────────────────────── */}
+      <Stack flexDirection="row" gap={8} marginBottom={14}>
+        {STATS.map(([kind, label, value]) => (
+          <StudyStatCard key={kind} kind={kind} label={label} value={value} />
+        ))}
+      </Stack>
+
       {/* ── Next class hero ────────────────────────────────────────────── */}
       {displayClass ? (
         <StyledPressable onPress={() => router.push({ pathname: '/subject/[id]', params: { id: displayClass.id } } as any)}>
-          <Stack flexDirection="row" alignItems="center" padding={16} borderRadius={20} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} marginBottom={14}>
-            <Stack width={56} height={56} borderRadius={16} alignItems="center" justifyContent="center" backgroundColor={C.primary + '12'}>
-              <PremiumIcon name="book" size={23} color={C.primary} />
+          <Stack padding={12} borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} marginBottom={10} style={surfaceShadow}>
+            <Stack flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom={7}>
+              <Text variant="subLabel" color={C.textSecondary}>{current ? 'In class now' : 'Up next'}</Text>
+              <Text variant="caption" color={C.textSecondary}>{countdownLabel}</Text>
             </Stack>
-            <Stack flex={1} marginLeft={13} marginRight={8}>
-              <Text variant="label" fontWeight="700" color={C.primary}>{current ? 'In class now' : 'Next class'}</Text>
-              <Text variant="title" fontSize={19} color={C.textPrimary} marginTop={3} numberOfLines={1}>{displayClass.name}</Text>
-              <Stack flexDirection="row" alignItems="center" marginTop={5}>
-                <PremiumIcon name="clock" size={11} color={C.textSecondary} />
-                <Text variant="caption" color={C.textSecondary} marginLeft={4} numberOfLines={1}>{displayClass.startTime} – {displayClass.endTime}</Text>
-                {displayClass.room ? (
-                  <>
-                    <Stack width={3} height={3} borderRadius={2} backgroundColor={C.textMuted} marginHorizontal={6} />
-                    <Text variant="caption" color={C.textSecondary} numberOfLines={1}>Room {displayClass.room}</Text>
-                  </>
-                ) : null}
+            <Stack flexDirection="row" alignItems="center">
+              <Stack width={34} height={34} borderRadius={10} alignItems="center" justifyContent="center" backgroundColor={C.bgInput}>
+                <PremiumIcon name="book" size={17} color={C.textSecondary} />
               </Stack>
-            </Stack>
-            <Stack paddingHorizontal={10} paddingVertical={5} borderRadius={20} backgroundColor={C.primary + '12'}>
-              <Text fontSize={11} fontWeight="700" color={C.primary}>{countdownLabel}</Text>
-            </Stack>
-            <Stack marginLeft={6}>
+              <Stack flex={1} marginLeft={10} marginRight={8}>
+                <Text variant="subtitle" fontWeight="500" color={C.textPrimary} numberOfLines={1}>{displayClass.name}</Text>
+                <Text variant="caption" color={C.textSecondary} numberOfLines={1}>
+                  {displayClass.startTime}–{displayClass.endTime}{roomLabel(displayClass.room) ? ` · ${roomLabel(displayClass.room)}` : ''}
+                </Text>
+              </Stack>
               <PremiumIcon name="chevron" size={15} color={C.textMuted} />
             </Stack>
           </Stack>
         </StyledPressable>
       ) : (
-        <Stack padding={18} borderRadius={22} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} marginBottom={14}>
-          <Text variant="overline" color={C.primary}>YOUR DAY</Text>
+        <Stack padding={12} borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} marginBottom={10} style={surfaceShadow}>
+          <Text variant="section" color={C.textSection}>Your day</Text>
           <Text variant="subtitle" color={C.textPrimary} marginTop={5}>{classes.length ? 'Classes complete' : 'No classes today'}</Text>
           <Text variant="caption" color={C.textSecondary} marginTop={2}>
             {classes.length ? 'Use the rest of the day to get ahead.' : 'Your timetable is clear today.'}
@@ -171,38 +188,26 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
         </Stack>
       )}
 
-      {/* ── Daily summary — compact, distinct icon tints per stat ───────── */}
-      <Stack flexDirection="row" gap={8} marginBottom={22}>
-        {STATS.map(([label, value, icon], i) => (
-          <Stack key={label} flex={1} paddingVertical={14} paddingHorizontal={8} borderRadius={16} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} alignItems="center">
-            <Stack width={30} height={30} borderRadius={10} alignItems="center" justifyContent="center" backgroundColor={STAT_TINTS[i] + '14'} marginBottom={7}>
-              <PremiumIcon name={icon} size={15} color={STAT_TINTS[i]} />
-            </Stack>
-            <Text fontSize={17} fontWeight="800" color={C.textPrimary}>{value}</Text>
-            <Text fontSize={10} fontWeight="600" color={C.textMuted} marginTop={1}>{label}</Text>
-          </Stack>
-        ))}
-      </Stack>
-
       {/* ── Today's schedule — one cohesive agenda, not separate cards ──── */}
-      <Stack paddingHorizontal={8} flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom={10}>
-        <Text variant="body" fontSize={16} color={C.textMuted}>Schedule</Text>
+      <Stack flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom={7}>
+        <Text variant="section" color={C.textSection}>Today's schedule</Text>
         <StyledPressable hitSlop={8} onPress={goTimetable}>
-          <Text variant="caption" fontWeight="700" color={C.primary}>View timetable</Text>
+          <Text variant="section" color={C.textSection}>View timetable</Text>
         </StyledPressable>
       </Stack>
       {classes.length ? (
-        <Stack borderRadius={18} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} overflow="hidden" marginBottom={22}>
+        <View style={listSurface}>
+        <Stack borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} overflow="hidden">
           {sortedClasses.slice(0, 4).map((s, i) => (
             <Stack key={s.id}>
               <StyledPressable onPress={() => router.push({ pathname: '/subject/[id]', params: { id: s.id } } as any)}>
                 <Stack flexDirection="row" alignItems="center" paddingHorizontal={14} paddingVertical={12}>
-                  <Text variant="caption" fontWeight="700" color={C.textSecondary} width={44}>{s.startTime}</Text>
-                  <Stack width={7} height={7} borderRadius={4} backgroundColor={s.color} marginRight={11} />
+                  <Text variant="caption" fontWeight="500" color={C.textSecondary} width={44}>{s.startTime}</Text>
+                  <Stack width={5} height={5} borderRadius={3} backgroundColor={s.color} marginRight={11} />
                   <Stack flex={1} marginRight={8}>
-                    <Text variant="label" color={C.textPrimary} numberOfLines={1}>{s.name}</Text>
+                    <Text variant="body" fontWeight="500" color={C.textPrimary} numberOfLines={1}>{s.name}</Text>
                     <Text variant="caption" color={C.textSecondary} numberOfLines={1}>
-                      {s.room ? `Room ${s.room} · ` : ''}{s.startTime} – {s.endTime}
+                      {roomLabel(s.room) ? `${roomLabel(s.room)} · ` : ''}{s.startTime} – {s.endTime}
                     </Text>
                   </Stack>
                   <PremiumIcon name="chevron" size={15} color={C.textMuted} />
@@ -212,10 +217,11 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
             </Stack>
           ))}
         </Stack>
+        </View>
       ) : (
-        <Stack flexDirection="row" alignItems="center" padding={14} borderRadius={16} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} marginBottom={22}>
-          <Stack width={34} height={34} borderRadius={12} backgroundColor={C.primary + '12'} alignItems="center" justifyContent="center">
-            <PremiumIcon name="calendar" size={17} color={C.primary} />
+        <Stack flexDirection="row" alignItems="center" padding={12} borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} marginBottom={14} style={surfaceShadow}>
+          <Stack width={34} height={34} borderRadius={10} backgroundColor={C.bgInput} alignItems="center" justifyContent="center">
+            <PremiumIcon name="calendar" size={17} color={C.textSecondary} />
           </Stack>
           <Stack marginLeft={11}>
             <Text variant="label" color={C.textPrimary}>Free day, no classes</Text>
@@ -225,42 +231,44 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
       )}
 
       {/* ── Things to do ──────────────────────────────────────────────── */}
-      <Stack paddingHorizontal={8} flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom={10}>
-        <Text variant="body" fontSize={16} color={C.textMuted}>Things to do</Text>
+      <Stack flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom={7}>
+        <Text variant="section" color={C.textSection}>Things to do</Text>
         <StyledPressable hitSlop={8} onPress={() => router.push('/(tabs)/tasks' as any)}>
-          <Text variant="caption" fontWeight="700" color={C.primary}>See all</Text>
+          <Text variant="section" color={C.textSection}>See all</Text>
         </StyledPressable>
       </Stack>
       {todayTasks.length ? (
-        <Stack borderRadius={18} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} overflow="hidden" marginBottom={22}>
-          {todayTasks.map((t, i) => (
+        <View style={listSurface}>
+        <Stack borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} overflow="hidden">
+          {todayTasks.map((t, i) => {
+            const details = `${t.dueAt ? `Due ${formatTime(new Date(t.dueAt))}` : 'Anytime'} · ${subjectName(t.subjectId)}`
+            return (
             <Stack key={t.id}>
-              <StyledPressable onPress={() => router.push({ pathname: '/task/[id]', params: { id: t.id } } as any)}>
+              <StyledPressable accessibilityRole="button" accessibilityLabel={`${t.title}, ${details}, ${t.priority} priority`} onPress={() => router.push({ pathname: '/task/[id]', params: { id: t.id } } as any)}>
                 <Stack flexDirection="row" alignItems="center" paddingHorizontal={14} paddingVertical={12}>
-                  <Stack width={20} height={20} borderRadius={10} borderWidth={2} borderColor={C.primary} marginRight={11} />
+                  <Stack width={14} height={14} borderRadius={7} borderWidth={1} borderColor={C.textMuted} marginRight={11} />
                   <Stack flex={1} marginRight={8}>
-                    <Text variant="label" color={C.textPrimary} numberOfLines={1}>{t.title}</Text>
+                    <Text variant="body" fontWeight="500" color={C.textPrimary} numberOfLines={1}>{t.title}</Text>
                     <Text variant="caption" color={C.textSecondary} numberOfLines={1}>
-                      {t.dueAt ? `Due ${formatTime(new Date(t.dueAt))}` : 'Anytime'} · {subjectName(t.subjectId)}
+                      {details}
                     </Text>
                   </Stack>
                   {t.priority !== 'normal' ? (
-                    <Stack paddingHorizontal={8} paddingVertical={4} borderRadius={20} backgroundColor={priorityColor(t.priority) + '16'}>
-                      <Text fontSize={9} fontWeight="800" color={priorityColor(t.priority)}>{t.priority.toUpperCase()}</Text>
-                    </Stack>
-                  ) : (
-                    <PremiumIcon name="chevron" size={15} color={C.textMuted} />
-                  )}
+                    <Stack width={6} height={6} borderRadius={3} backgroundColor={priorityColor(t.priority)} marginRight={8} />
+                  ) : null}
+                  <PremiumIcon name="chevron" size={15} color={C.textMuted} />
                 </Stack>
               </StyledPressable>
-              {i < todayTasks.length - 1 ? <StyledDivider borderBottomColor={C.border} marginLeft={45} /> : null}
+              {i < todayTasks.length - 1 ? <StyledDivider borderBottomColor={C.border} marginLeft={39} /> : null}
             </Stack>
-          ))}
+            )
+          })}
         </Stack>
+        </View>
       ) : (
-        <Stack flexDirection="row" alignItems="center" padding={14} borderRadius={16} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border} marginBottom={22}>
-          <Stack width={34} height={34} borderRadius={12} backgroundColor={C.success + '12'} alignItems="center" justifyContent="center">
-            <PremiumIcon name="check" size={17} color={C.success} />
+        <Stack flexDirection="row" alignItems="center" padding={12} borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} marginBottom={14} style={surfaceShadow}>
+          <Stack width={34} height={34} borderRadius={10} backgroundColor={C.bgInput} alignItems="center" justifyContent="center">
+            <PremiumIcon name="check" size={17} color={C.textSecondary} />
           </Stack>
           <Stack marginLeft={11}>
             <Text variant="label" color={C.textPrimary}>You're clear for now</Text>
@@ -272,30 +280,30 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
       {/* ── Upcoming exam ─────────────────────────────────────────────── */}
       {nextExam ? (
         <Stack>
-          <Stack paddingHorizontal={8} flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom={10}>
-            <Text variant="body" fontSize={16} color={C.textMuted}>Upcoming exam</Text>
+          <Stack flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom={7}>
+            <Text variant="section" color={C.textSection}>Upcoming exam</Text>
             <StyledPressable hitSlop={8} onPress={() => router.push('/(tabs)/exams' as any)}>
-              <Text variant="caption" fontWeight="700" color={C.primary}>See all</Text>
+              <Text variant="section" color={C.textSection}>See all</Text>
             </StyledPressable>
           </Stack>
           <StyledPressable onPress={() => router.push({ pathname: '/exam/[id]', params: { id: nextExam.id } } as any)}>
-            <Stack flexDirection="row" alignItems="center" padding={14} borderRadius={16} backgroundColor={C.bgCard} borderWidth={1} borderColor={C.border}>
-              <Stack width={40} height={40} borderRadius={13} backgroundColor={C.primary + '12'} alignItems="center" justifyContent="center">
-                <PremiumIcon name="exam" size={19} color={C.primary} />
+            <Stack flexDirection="row" alignItems="center" padding={12} borderRadius={CARD_RADIUS} backgroundColor={C.bgCard} borderWidth={BORDER_WIDTH} borderColor={C.border} style={surfaceShadow}>
+              <Stack width={34} height={34} borderRadius={10} backgroundColor={C.bgInput} alignItems="center" justifyContent="center">
+                <PremiumIcon name="exam" size={17} color={C.textSecondary} />
               </Stack>
               <Stack flex={1} marginLeft={12} marginRight={8}>
-                <Text variant="label" color={C.textPrimary} numberOfLines={1}>{nextExam.title}</Text>
+                <Text variant="body" fontWeight="500" color={C.textPrimary} numberOfLines={1}>{nextExam.title}</Text>
                 <Text variant="caption" color={C.textSecondary} numberOfLines={1}>
                   {new Date(nextExam.date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · {formatTime(new Date(nextExam.date))}
                 </Text>
               </Stack>
               {examState && examState.kind === 'future' ? (
                 <Stack alignItems="center">
-                  <Text fontSize={18} fontWeight="800" color={C.primary}>{examState.days}</Text>
-                  <Text fontSize={8} fontWeight="700" color={C.textMuted}>DAYS</Text>
+                  <Text variant="label" fontWeight="500" color={C.textSecondary}>{examState.days}</Text>
+                  <Text variant="caption" color={C.textSecondary}>days</Text>
                 </Stack>
               ) : examState && examState.kind === 'today' ? (
-                <Text fontSize={11} fontWeight="800" color={C.primary}>TODAY</Text>
+                <Text variant="caption" fontWeight="500" color={C.textSecondary}>Today</Text>
               ) : null}
             </Stack>
           </StyledPressable>
@@ -306,14 +314,14 @@ export default function TodayScreen({ embedded = false, onViewTimetable }: Props
 
   if (embedded) {
     return (
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: HOME_GUTTER, paddingTop: 4, paddingBottom: HOME_NAV_CLEARANCE }} showsVerticalScrollIndicator={false}>
         {content}
       </ScrollView>
     )
   }
 
   return (
-    <StyledPage flex={1} backgroundColor={C.bg}>
+    <StyledPage flex={1} backgroundColor={C.homeBg}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
         {content}
       </ScrollView>

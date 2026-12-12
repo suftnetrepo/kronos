@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kronos",
     "slug": "kronos",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,7 +20,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.kronos.timetable",
-      "buildNumber": "1",
+      "buildNumber": "8",
       "infoPlist": {
         "NSDocumentsFolderUsageDescription": "Kronos reads timetable files you choose to import.",
         "ITSAppUsesNonExemptEncryption": false,
@@ -36,11 +36,18 @@
         "backgroundColor": "#4F46E5"
       },
       "package": "com.kronos.timetable",
-      "versionCode": 13,
+      "versionCode": 14,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "SCHEDULE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
       ]
     },
     "plugins": [

@@ -23,15 +23,15 @@ const DEFAULT_SETTINGS: AppSettings = {
   lockEnabled: false,
   biometricEnabled: false,
   remindersEnabled: true,
-  defaultTab: 'today',
+  defaultTab: 'timetable',
 }
 
-// Home used to be a single "Today" screen with Homework/Exams as separate
-// tabs ('index' | 'homework' | 'exams'); it's now a Today/Timetable/Calendar
-// hub. Any value stored by an older build — or anything else unrecognized —
-// falls back to 'today' rather than pointing at a pane that no longer exists.
-const normalizeDefaultTab = (value: unknown): DefaultTab =>
-  value === 'timetable' || value === 'calendar' ? value : 'today'
+// The column default is the legacy value 'index', and older builds stored
+// 'homework' / 'exams'. Anything that is not an explicit choice of one of the
+// three Home screens means "never chose", which gets the Timetable default.
+// An explicit 'today' (or 'calendar') choice is preserved.
+export const normalizeDefaultTab = (value: unknown): DefaultTab =>
+  value === 'today' || value === 'calendar' || value === 'timetable' ? value : 'timetable'
 
 /**
  * Ensure settings singleton exists
