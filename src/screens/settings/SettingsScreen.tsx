@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useEffect } from "react";
-import { ScrollView } from "react-native";
+import { AppState, ScrollView } from "react-native";
 import { ShareIcon, ImportIcon } from "../../icons/timetable";
 import { BoltIcon, RefreshIcon, TrashIcon, BeakerIcon, UndoIcon, LockIcon } from "../../icons/ui";
 import { GraduationCapIcon } from "../../icons/navigation";
@@ -22,34 +22,40 @@ import {
   actionSheetService,
 } from "fluent-styles";
 import { Text } from "../../components";
-import { useColors, THEMES, TAB_ROUTES, type TabName } from "../../constants";
+import { useColors, THEMES } from "../../constants";
 import { THEME_META } from "../../constants/themes";
+import { HOME_SCREENS } from "../../constants/homeScreens";
 import { THEME_ICONS } from "../../constants/icons";
 import type { ThemeKey } from "../../constants";
-import { useThemeStore, useAppStore } from "../../stores";
+import { useThemeStore, useAppStore, useSettingsStore } from "../../stores";
 import { useSettings } from "../../hooks/useSettings";
 import { usePremium } from "../../hooks/usePremium";
 import { PREMIUM_THEMES } from "../../constants/premium";
 import { clearEntitlement } from "../../services/premiumService";
 import { db } from "../../db";
-import { subjects, homework, exams, settings } from "../../db/schema";
+import { subjects } from "../../db/schema";
+import { dataService } from "../../services/dataService";
 import { ShareTimetableContent } from "../timetable/ShareTimetableContent";
 import { ImportTimetableContent } from "../timetable/ImportTimetableContent";
 import {
-  cancelAllReminders,
   forceResyncAllReminders,
 } from "../../services/notificationService";
 import {
   getLastImport,
   performUndoImport,
 } from "../../services/timetableShareService";
+import Constants from "expo-constants";
+import { useStatusBarStyle } from "../../hooks/useStatusBarStyle";
+import { exactAlarmsNeedPermission, requestExactAlarmAccess } from "../../services/exactAlarmService";
+
+const APP_VERSION = Constants.expoConfig?.version ?? "";
 
 const SectionHeader: React.FC<{ label: string }> = ({ label }) => {
   const Colors = useColors();
   return (
     <Text
-      variant="overline"
-      color={Colors.textMuted}
+      variant="section"
+      color={Colors.textSection}
       paddingHorizontal={20}
       paddingTop={24}
       paddingBottom={8}
@@ -61,6 +67,7 @@ const SectionHeader: React.FC<{ label: string }> = ({ label }) => {
 
 export default function SettingsScreen() {
   const Colors = useColors();
+  const statusBarStyle = useStatusBarStyle()
   const { themeKey, setTheme } = useThemeStore();
   const { invalidateData } = useAppStore();
   const premium = usePremium();
@@ -79,9 +86,6 @@ export default function SettingsScreen() {
   // If user becomes non-premium while using a premium theme, switch to free tier
   useEffect(() => {
     if (!premium.isPremium && PREMIUM_THEMES.includes(themeKey as any)) {
-      console.log(
-        `[SettingsScreen] Premium lost. Theme "${themeKey}" is no longer accessible. Switching to "indigo".`,
-      );
       setTheme("indigo");
     }
   }, [premium.isPremium, themeKey, setTheme]);
@@ -95,6 +99,18 @@ export default function SettingsScreen() {
     },
     [appSettings],
   );
+
+  // ── Exact reminder timing (Android 12+: "Alarms & reminders") ──────────────
+  const [exactNeeded, setExactNeeded] = useState(exactAlarmsNeedPermission);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setExactNeeded(exactAlarmsNeedPermission());
+    });
+    return () => sub.remove();
+  }, []);
+  const handleExactAlarms = useCallback(() => {
+    requestExactAlarmAccess(true).catch(() => {});
+  }, []);
 
   // ── Resync reminders (recovery for stale/missing IDs) ──────────────────────
   const handleResyncReminders = useCallback(async () => {
@@ -185,11 +201,14 @@ export default function SettingsScreen() {
   }, [invalidateData]);
 
   // ── Clear all data ───────────────────────────────────────────────────────────
+  // Delegates to dataService.resetAll() — the single place that knows about
+  // every user-owned planner table (subjects, tasks, exams, legacy homework,
+  // settings) — rather than deleting rows directly from this screen.
   const handleClearAll = useCallback(async () => {
     const ok = await dialogueService.confirm({
       title: "Clear all data?",
       message:
-        "This will permanently delete all subjects, homework, exams and settings. This cannot be undone.",
+        "This will permanently delete all subjects, tasks, exams and settings. This cannot be undone.",
       icon: "⚠️",
       confirmLabel: "Delete everything",
       destructive: true,
@@ -197,22 +216,13 @@ export default function SettingsScreen() {
     if (!ok) return;
 
     try {
-      await loaderService.wrap(
-        async () => {
-          await cancelAllReminders();
-          await db.delete(exams);
-          await db.delete(homework);
-          await db.delete(subjects);
-          await db.delete(settings);
-          await db.insert(settings).values({
-            id: "singleton",
-            firstDayOfWeek: "MON",
-            defaultTab: "index",
-            updatedAt: new Date(),
-          });
-        },
-        { label: "Clearing…", variant: "spinner" },
-      );
+      await loaderService.wrap(() => dataService.resetAll(), {
+        label: "Clearing…",
+        variant: "spinner",
+      });
+      // Reset in-app UI state that mirrors settings (default tab preference,
+      // any pending startup redirect) back to the fresh defaults just written.
+      await useSettingsStore.getState().hydrate();
       invalidateData();
       toastService.success("All data cleared");
     } catch (err: any) {
@@ -242,9 +252,6 @@ export default function SettingsScreen() {
     // After refresh(), premium.isPremium is now false, so canUseTheme(premiumTheme) = false.
     // If current active theme is premium-only, switch to the free tier default.
     if (PREMIUM_THEMES.includes(themeKey as any)) {
-      console.log(
-        `[SettingsScreen] Active theme "${themeKey}" is premium-only. Switching to "indigo".`,
-      );
       setTheme("indigo");
     }
 
@@ -252,29 +259,16 @@ export default function SettingsScreen() {
   }, [premium, themeKey, setTheme]);
 
   return (
-    <StyledPage flex={1} backgroundColor={Colors.bg}>
-      <StyledPage.Header
-        paddingHorizontal={4}
-        paddingVertical={8}
-        marginHorizontal={16}
-        borderRadius={8}
-        backArrowProps={{ onPress: () => router.back() }}
-        shapeProps={{
-          size: 40,
-          backgroundColor: Colors.bgCard,
-          borderColor: Colors.border,
-          borderWidth: 0.5,
-        }}
-        title="Settings"
-        titleAlignment="left"
-        titleProps={{
-          color: Colors.textPrimary,
-          fontSize : 20,
-          fontWeight: "700",
-          fontFamily: "PlusJakartaSans_700Bold",
-        }}
-      />
+    <StyledPage showStatusBar    statusBarStyle={statusBarStyle} backgroundColor={Colors.bg}>
+      <StyledPage.Header.Full>
+           {/* Settings is a root tab — no back button, matching Today/Tasks/Exams. */}
+      <Stack paddingHorizontal={16} paddingBottom={4}>
+        <Text variant="display" fontSize={29} lineHeight={36} color={Colors.textPrimary}>Settings</Text>
+        <Text variant="bodySmall" color={Colors.textSecondary} marginTop={2}>Appearance, notifications, backup and security.</Text>
+      </Stack>
 
+        </StyledPage.Header.Full>
+   
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         {/* ── Premium banner / badge ────────────────────────────────── */}
         {!premium.isPremium ? (
@@ -495,10 +489,38 @@ export default function SettingsScreen() {
               ›
             </StyledText>
           </StyledPressable>
+          {exactNeeded && (
+            <>
+              <StyledDivider height={0.3} borderBottomColor={Colors.border} />
+              <StyledPressable
+                flexDirection="row"
+                alignItems="center"
+                gap={14}
+                paddingHorizontal={20}
+                paddingVertical={14}
+                accessibilityRole="button"
+                accessibilityLabel="Allow exact reminder timing"
+                onPress={handleExactAlarms}
+              >
+                <StyledText fontSize={22}>⏰</StyledText>
+                <Stack flex={1} gap={2}>
+                  <Text variant="subtitle" color={Colors.textPrimary}>
+                    Exact reminder timing
+                  </Text>
+                  <Text variant="bodySmall" color={Colors.textMuted}>
+                    Reminders may arrive a few minutes late until allowed
+                  </Text>
+                </Stack>
+                <StyledText fontSize={16} color={Colors.textMuted}>
+                  ›
+                </StyledText>
+              </StyledPressable>
+            </>
+          )}
         </StyledCard>
 
-        {/* ── Navigation ────────────────────────────────────────────── */}
-        <SectionHeader label="Navigation" />
+        {/* ── Personalisation ───────────────────────────────────────── */}
+        <SectionHeader label="Personalisation" />
         <StyledCard
           shadow="light"
           marginHorizontal={16}
@@ -508,103 +530,27 @@ export default function SettingsScreen() {
           borderColor={Colors.border}
           overflow="hidden"
         >
-          <Stack
-            horizontal
+          <StyledPressable
+            flexDirection="row"
             alignItems="center"
             gap={14}
             paddingHorizontal={20}
             paddingVertical={14}
+            accessibilityRole="button"
+            accessibilityLabel="Home screen"
+            onPress={() => router.push("/personalisation" as any)}
           >
             <Stack flex={1} gap={2}>
               <Text variant="subtitle" color={Colors.textPrimary}>
-                Default start tab
+                Home screen
               </Text>
               <Text variant="bodySmall" color={Colors.textMuted}>
-                Which tab opens on app launch
+                {HOME_SCREENS.find((screen) => screen.value === appSettings.defaultTab)?.label} opens when you select Home
               </Text>
             </Stack>
-          </Stack>
-
-          {/* Timetable option */}
-          <StyledPressable
-            flexDirection="row"
-            alignItems="center"
-            gap={14}
-            paddingHorizontal={20}
-            paddingVertical={14}
-            onPress={async () => {
-              await appSettings.setDefaultTab('index')
-              router.replace(TAB_ROUTES.index)
-            }}
-            backgroundColor={appSettings.defaultTab === 'index' ? Colors.primary + '15' : 'transparent'}
-          >
-            <Stack flex={1} gap={2}>
-              <Text
-                variant="subtitle"
-                color={appSettings.defaultTab === 'index' ? Colors.primary : Colors.textPrimary}
-              >
-                Timetable
-              </Text>
-            </Stack>
-            {appSettings.defaultTab === 'index' && (
-              <Checkmark size={18} color={Colors.primary} strokeWidth={2} />
-            )}
-          </StyledPressable>
-
-          <StyledDivider height={0.3} borderBottomColor={Colors.border} />
-
-          {/* Homework option */}
-          <StyledPressable
-            flexDirection="row"
-            alignItems="center"
-            gap={14}
-            paddingHorizontal={20}
-            paddingVertical={14}
-            onPress={async () => {
-              await appSettings.setDefaultTab('homework')
-              router.replace(TAB_ROUTES.homework)
-            }}
-            backgroundColor={appSettings.defaultTab === 'homework' ? Colors.primary + '15' : 'transparent'}
-          >
-            <Stack flex={1} gap={2}>
-              <Text
-                variant="subtitle"
-                color={appSettings.defaultTab === 'homework' ? Colors.primary : Colors.textPrimary}
-              >
-                Homework
-              </Text>
-            </Stack>
-            {appSettings.defaultTab === 'homework' && (
-              <Checkmark size={18} color={Colors.primary} strokeWidth={2} />
-            )}
-          </StyledPressable>
-
-          <StyledDivider height={0.3} borderBottomColor={Colors.border} />
-
-          {/* Exams option */}
-          <StyledPressable
-            flexDirection="row"
-            alignItems="center"
-            gap={14}
-            paddingHorizontal={20}
-            paddingVertical={14}
-            onPress={async () => {
-              await appSettings.setDefaultTab('exams')
-              router.replace(TAB_ROUTES.exams)
-            }}
-            backgroundColor={appSettings.defaultTab === 'exams' ? Colors.primary + '15' : 'transparent'}
-          >
-            <Stack flex={1} gap={2}>
-              <Text
-                variant="subtitle"
-                color={appSettings.defaultTab === 'exams' ? Colors.primary : Colors.textPrimary}
-              >
-                Exams
-              </Text>
-            </Stack>
-            {appSettings.defaultTab === 'exams' && (
-              <Checkmark size={18} color={Colors.primary} strokeWidth={2} />
-            )}
+            <StyledText fontSize={16} color={Colors.textMuted}>
+              ›
+            </StyledText>
           </StyledPressable>
         </StyledCard>
 
@@ -719,6 +665,64 @@ export default function SettingsScreen() {
           )}
         </StyledCard>
 
+        {/* ── Security ──────────────────────────────────────────────── */}
+        {/* Entry point only — PIN/biometric lock is schema-ready
+            (settings.lockEnabled/biometricEnabled) but the interactive setup
+            flow is intentionally deferred to its own screen-design phase. */}
+        <SectionHeader label="Security" />
+        <StyledCard
+          shadow="light"
+          marginHorizontal={16}
+          borderRadius={16}
+          backgroundColor={Colors.bgCard}
+          borderWidth={1}
+          borderColor={Colors.border}
+          overflow="hidden"
+        >
+          <StyledPressable
+            flexDirection="row"
+            alignItems="center"
+            gap={14}
+            paddingHorizontal={20}
+            paddingVertical={14}
+            onPress={() =>
+              toastService.info(
+                "App lock coming soon",
+                "PIN and biometric protection are on the way",
+              )
+            }
+          >
+            <Stack
+              width={36}
+              height={36}
+              borderRadius={10}
+              backgroundColor={Colors.primary + "15"}
+              alignItems="center"
+              justifyContent="center"
+            >
+              <LockIcon size={18} color={Colors.primary} strokeWidth={2} />
+            </Stack>
+            <Stack flex={1} gap={2}>
+              <Text variant="subtitle" color={Colors.textPrimary}>
+                App lock
+              </Text>
+              <Text variant="bodySmall" color={Colors.textMuted}>
+                PIN and biometric protection
+              </Text>
+            </Stack>
+            <Stack
+              paddingHorizontal={9}
+              paddingVertical={4}
+              borderRadius={10}
+              backgroundColor={Colors.bgMuted}
+            >
+              <Text variant="caption" fontWeight="700" color={Colors.textMuted}>
+                SOON
+              </Text>
+            </Stack>
+          </StyledPressable>
+        </StyledCard>
+
         {/* ── About ─────────────────────────────────────────────────── */}
         <SectionHeader label="About" />
         <StyledCard
@@ -746,7 +750,7 @@ export default function SettingsScreen() {
               Kronos
             </Text>
             <Text variant="body" color={Colors.textMuted}>
-              v1.0.0
+              v{APP_VERSION}
             </Text>
           </Stack>
           <StyledDivider height={0.3} borderBottomColor={Colors.border} />

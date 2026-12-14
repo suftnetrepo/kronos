@@ -222,7 +222,7 @@ export function mapColorToSupported(color: string): { mapped: string; wasValid: 
   }
 
   // Find the closest color by RGB distance
-  let closest = SUPPORTED_SUBJECT_COLORS[0]
+  let closest: string = SUPPORTED_SUBJECT_COLORS[0]
   let minDistance = colorDistance(color, closest)
 
   for (const supportedColor of SUPPORTED_SUBJECT_COLORS) {

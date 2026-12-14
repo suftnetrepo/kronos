@@ -52,6 +52,7 @@ type TextVariant =
   | 'bodySmall'
   | 'label'
   | 'subLabel'
+  | 'section'
   | 'caption'
   | 'button'
   | 'metric'
@@ -113,6 +114,11 @@ const TEXT_VARIANTS: Record<TextVariant, any> = {
     fontSize: 12,
     fontWeight: '500',
     lineHeight: 18,
+  },
+  section: {
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 20,
   },
   caption: {
     fontSize: 11,

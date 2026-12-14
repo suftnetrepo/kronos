@@ -23,9 +23,10 @@
  *
  * See: https://docs.revenuecat.com/docs/configuring-products
  */
+import { Platform } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
-import type { IPurchaseManager, EntitlementInfo, PremiumPlan } from './IPurchaseManager'
+import type { IPurchaseManager, EntitlementInfo, PremiumPlan, PremiumPrices } from './IPurchaseManager'
 import { PREMIUM_STORAGE_KEY } from '../../constants/premium'
 
 const isExpoGo =
@@ -51,15 +52,67 @@ const KRONOS_PRODUCT_IDS = {
 // ─── RevenueCat Configuration ──────────────────────────────────────────────
 // Entitlement identifier: "premium"
 // Offering identifier: "default"
-// API Keys: Test Store (dev) → Production (app store submission)
+// API Keys: RevenueCat issues a separate key per store — an "appl_" key only
+// authenticates against App Store Connect/StoreKit, so reusing it on Android
+// would fail there. Each platform needs its own key from the RevenueCat
+// dashboard (Project settings → API keys), tied to that platform's app.
+const ANDROID_PLACEHOLDER_KEY = 'goog_REPLACE_WITH_GOOGLE_PLAY_KEY'
+// Widened to `string` — otherwise TS narrows both consts to their literal
+// types and flags the placeholder-guard comparison below as an "always
+// false" type error, which defeats the point of the check.
+const ANDROID_PRODUCTION_KEY: string = 'goog_KGUBlNTQiCjFqjEiNUEWZzCzeJL'
+
 const REVENUECAT_API_KEY =
   isExpoGo
     ? 'test_OiqxogdQQQsphMbZeRymGfZeery'
-    : 'appl_IAsJlKwTlgGIqbleOBLmAyRoJQj'
+    : Platform.select({
+        ios: 'appl_IAsJlKwTlgGIqbleOBLmAyRoJQj',
+        android: ANDROID_PRODUCTION_KEY,
+        default: '',
+      })!
 
 // ─── State ────────────────────────────────────────────────────────────────
 
 let isRevenueCatInitialized = false
+
+// ─── Trial-phase detection ──────────────────────────────────────────────────
+// Reads whether the store will actually apply a free trial for this specific
+// purchase, instead of trusting a hardcoded claim in constants/premium.ts.
+// Checked in two ways because the two fields differ per platform:
+// - `defaultOption.freePhase` (Google Play only): the pricing phase Play
+//   Billing will actually use for *this* purchase/account. If the Play
+//   Console offer has no trial, or this account already isn't eligible for
+//   one (e.g. reused a review/test account), this is null and Play's own
+//   checkout will charge immediately — exactly the mismatch that caused
+//   the "trial terms unclear" Subscriptions-policy rejection.
+// - `introPrice` (cross-platform, incl. iOS StoreKit): used when
+//   `defaultOption` isn't populated.
+function trialLabelFromProduct(product: any): string | null {
+  const period =
+    product?.defaultOption?.freePhase?.price?.amountMicros === 0
+      ? product.defaultOption.freePhase.billingPeriod
+      : null
+
+  if (period) {
+    const n = period.value
+    if (period.unit === 'DAY')  return `${n}-day free trial`
+    if (period.unit === 'WEEK') return `${n * 7}-day free trial`
+    if (period.unit === 'MONTH') return `${n}-month free trial`
+    if (period.unit === 'YEAR')  return `${n}-year free trial`
+  }
+
+  const intro = product?.introPrice
+  if (intro && intro.price === 0 && intro.periodNumberOfUnits > 0) {
+    const n = intro.periodNumberOfUnits
+    const unit = String(intro.periodUnit || '').toUpperCase()
+    if (unit === 'DAY')  return `${n}-day free trial`
+    if (unit === 'WEEK') return `${n * 7}-day free trial`
+    if (unit === 'MONTH') return `${n}-month free trial`
+    if (unit === 'YEAR')  return `${n}-year free trial`
+  }
+
+  return null
+}
 
 export class RevenueCatManager implements IPurchaseManager {
   /**
@@ -74,11 +127,17 @@ export class RevenueCatManager implements IPurchaseManager {
       return
     }
 
+    if (!isExpoGo && Platform.OS === 'android' && ANDROID_PRODUCTION_KEY === ANDROID_PLACEHOLDER_KEY) {
+      throw new Error(
+        '[RevenueCatManager] ANDROID_PRODUCTION_KEY is still the placeholder. ' +
+        'Set it to the Google Play API key from the RevenueCat dashboard before shipping an Android build.'
+      )
+    }
+
     try {
       if (__DEV__) {
         console.log('[RevenueCatManager] Starting initialization...')
         console.log('[RevenueCatManager] Environment:', __DEV__ ? 'development (Test Store)' : 'production')
-        console.log('[RevenueCatManager] API Key:', REVENUECAT_API_KEY.substring(0, 10) + '...')
       }
       
       const SDK = await importPurchases()
@@ -212,7 +271,6 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Monthly package not found in offerings')
       }
 
-      console.log('[RevenueCatManager] Purchasing monthly:', pkg.identifier)
       await SDK.purchasePackage(pkg)
       
       // Validate entitlement
@@ -246,7 +304,6 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Yearly package not found in offerings')
       }
 
-      console.log('[RevenueCatManager] Purchasing yearly:', pkg.identifier)
       await SDK.purchasePackage(pkg)
       
       const result = await this.getEntitlement()
@@ -286,7 +343,6 @@ export class RevenueCatManager implements IPurchaseManager {
         throw new Error('Lifetime package not found in offerings')
       }
 
-      console.log('[RevenueCatManager] Purchasing lifetime:', (pkg as any).identifier)
       await SDK.purchasePackage(pkg as any)
       
       const result = await this.getEntitlement()
@@ -301,6 +357,48 @@ export class RevenueCatManager implements IPurchaseManager {
   }
 
   /**
+   * Fetch live, localized prices from RevenueCat's current offering.
+   *
+   * The paywall must never show a hardcoded price/currency — Apple and
+   * Google both require the price shown in the app to match exactly what
+   * the payment sheet charges, which depends on the user's actual
+   * storefront/currency. This is the fix for a real subscriptions-policy
+   * rejection ("currency differences with prominent display price").
+   */
+  async getPremiumPrices(): Promise<PremiumPrices> {
+    try {
+      const SDK = await importPurchases()
+      const offerings = await SDK.getOfferings()
+      const current = offerings.current
+
+      if (!current) {
+        console.warn('[RevenueCatManager] No offerings available for pricing')
+        return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null, yearlyTrialLabel: null }
+      }
+
+      // Same fallback lookup as purchaseLifetime() — lifetime isn't always
+      // exposed as `current.lifetime` depending on how the offering's
+      // packages are configured in RevenueCat.
+      let lifetimePkg = current.lifetime
+      if (!lifetimePkg) {
+        lifetimePkg = Object.values(current.availablePackages || {}).find((p: any) =>
+          p.identifier.toLowerCase().includes('lifetime')
+        )
+      }
+
+      return {
+        monthlyPrice: current.monthly?.product?.priceString ?? null,
+        yearlyPrice: current.annual?.product?.priceString ?? null,
+        lifetimePrice: (lifetimePkg as any)?.product?.priceString ?? null,
+        yearlyTrialLabel: trialLabelFromProduct(current.annual?.product),
+      }
+    } catch (err: any) {
+      console.error('[RevenueCatManager] Failed to fetch prices:', err?.message)
+      return { monthlyPrice: null, yearlyPrice: null, lifetimePrice: null, yearlyTrialLabel: null }
+    }
+  }
+
+  /**
    * Restore previous purchases from RevenueCat.
    * Useful when user switches devices or reinstalls app.
    */
@@ -309,7 +407,6 @@ export class RevenueCatManager implements IPurchaseManager {
 
     try {
       const SDK = await importPurchases()
-      console.log('[RevenueCatManager] Attempting to restore purchases...')
       await SDK.restorePurchases()
       
       const result = await this.getEntitlement()

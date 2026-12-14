@@ -9,11 +9,13 @@ import { eq } from 'drizzle-orm'
  * All settings are persisted in the database and hydrated into the settings store on app start.
  */
 
+export type DefaultTab = 'today' | 'timetable' | 'calendar'
+
 export interface AppSettings {
   lockEnabled: boolean
   biometricEnabled: boolean
   remindersEnabled: boolean
-  defaultTab: 'index' | 'homework' | 'exams'
+  defaultTab: DefaultTab
   downloadedExportPath?: string
 }
 
@@ -21,8 +23,15 @@ const DEFAULT_SETTINGS: AppSettings = {
   lockEnabled: false,
   biometricEnabled: false,
   remindersEnabled: true,
-  defaultTab: 'index',
+  defaultTab: 'timetable',
 }
+
+// The column default is the legacy value 'index', and older builds stored
+// 'homework' / 'exams'. Anything that is not an explicit choice of one of the
+// three Home screens means "never chose", which gets the Timetable default.
+// An explicit 'today' (or 'calendar') choice is preserved.
+export const normalizeDefaultTab = (value: unknown): DefaultTab =>
+  value === 'today' || value === 'calendar' || value === 'timetable' ? value : 'timetable'
 
 /**
  * Ensure settings singleton exists
@@ -107,7 +116,7 @@ export const getAllSettings = async (): Promise<AppSettings> => {
       lockEnabled: record.lockEnabled ?? DEFAULT_SETTINGS.lockEnabled,
       biometricEnabled: record.biometricEnabled ?? DEFAULT_SETTINGS.biometricEnabled,
       remindersEnabled: record.remindersEnabled ?? DEFAULT_SETTINGS.remindersEnabled,
-      defaultTab: (record.defaultTab as any) ?? DEFAULT_SETTINGS.defaultTab,
+      defaultTab: normalizeDefaultTab(record.defaultTab),
       downloadedExportPath: record.downloadedExportPath ?? undefined,
     } as AppSettings
   } catch (err) {

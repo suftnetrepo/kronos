@@ -17,6 +17,24 @@ export interface EntitlementInfo {
   purchasedAt: string | null
 }
 
+// Live, localized prices as returned by the store (StoreKit/Play Billing)
+// via RevenueCat — never hardcode a currency symbol for these, the value
+// already includes whatever's correct for the user's actual storefront.
+export interface PremiumPrices {
+  monthlyPrice:  string | null
+  yearlyPrice:   string | null
+  lifetimePrice: string | null
+  // Human-readable free-trial phase actually attached to the yearly
+  // subscription's default purchase option for this user right now (e.g.
+  // "7-day free trial"), as reported by the store — null whenever no trial
+  // applies (offer not configured with one, or this account already used
+  // it). The paywall must only advertise a trial when this is non-null:
+  // claiming one the payment sheet won't honor is a real Play/App Store
+  // subscriptions-policy violation ("terms of trial offer are unclear"),
+  // not just a display nicety.
+  yearlyTrialLabel: string | null
+}
+
 export interface IPurchaseManager {
   /**
    * Get current entitlement status
@@ -58,4 +76,12 @@ export interface IPurchaseManager {
    * @throws if called in production
    */
   clearTestEntitlement?(): Promise<void>
+
+  /**
+   * Fetch live, localized prices from the store via RevenueCat's current
+   * offering. Used so the paywall always shows exactly what the payment
+   * cart will charge — a mismatch here is a genuine App/Play Store
+   * subscriptions-policy violation, not just a display nicety.
+   */
+  getPremiumPrices?(): Promise<PremiumPrices>
 }

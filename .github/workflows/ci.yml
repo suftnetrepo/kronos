@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      # yarn.lock is the authoritative lockfile; --frozen-lockfile fails the job if package.json and yarn.lock disagree.
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: TypeScript
+        run: yarn typecheck
+
+      - name: Jest
+        run: yarn test --ci --watchman=false

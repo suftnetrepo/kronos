@@ -1,13 +1,24 @@
 import React, { useState } from "react";
-import { ScrollView, ActivityIndicator, Linking } from "react-native";
-import { router } from "expo-router";
+import { ScrollView, ActivityIndicator, Linking, Platform } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import { Stack, StyledPressable, StyledCard } from "fluent-styles";
 import { Text } from "../../components";
 import { useColors } from "../../constants";
-import { PREMIUM_FEATURES, PREMIUM_PRICING } from "../../constants/premium";
+import { PREMIUM_FEATURES, PREMIUM_PRICING, FREE_LIMITS } from "../../constants/premium";
 import { PREMIUM_FEATURE_ICONS } from "../../constants/icons";
 import { BoltIcon } from "../../icons/ui";
 import { usePremium } from "../../hooks/usePremium";
+
+// Copy shown when Premium was opened because a free-tier limit was hit,
+// keyed by the `reason` route param a caller can pass in. Only "subjects"
+// is wired up today; unrecognised/absent reasons render nothing extra, so
+// Premium opened normally from Settings/More is unaffected.
+const LIMIT_CONTEXT: Record<string, { title: string; body: string }> = {
+  subjects: {
+    title: "Subject limit reached",
+    body: `You can create up to ${FREE_LIMITS.SUBJECTS} subjects on the free plan. Upgrade to Premium for unlimited subjects.`,
+  },
+}
 
 type PlanKey = "MONTHLY" | "YEARLY" | "ONE_TIME";
 
@@ -37,15 +48,39 @@ const FeatureIconCircle: React.FC<{
 export default function PremiumScreen() {
   const Colors = useColors();
   const premium = usePremium();
+  const { reason, returnTo } = useLocalSearchParams<{ reason?: string; returnTo?: string }>();
+  const limitContext = reason ? LIMIT_CONTEXT[reason] : undefined;
 
   const [selected, setSelected] = useState<PlanKey>("YEARLY");
+
+  // Live, localized price if the store's returned one yet, else the static
+  // estimate from constants/premium.ts. Never skip straight to the static
+  // value in production — a mismatch between what's shown here and what
+  // the payment sheet actually charges is a real App/Play Store policy
+  // violation, not just a display nicety.
+  const livePriceFor = (key: PlanKey): string => {
+    if (key === "MONTHLY") return premium.prices.monthlyPrice ?? PREMIUM_PRICING.MONTHLY.price;
+    if (key === "YEARLY") return premium.prices.yearlyPrice ?? PREMIUM_PRICING.YEARLY.price;
+    return premium.prices.lifetimePrice ?? PREMIUM_PRICING.ONE_TIME.price;
+  };
+
+  const subscriptionManagementHint =
+    Platform.OS === "ios"
+      ? "Settings > your name > Subscriptions"
+      : "Google Play > Payments & subscriptions > Subscriptions";
 
   const handlePurchasePress = async () => {
     let success = false;
     if (selected === "MONTHLY") success = await premium.buyMonthly();
     if (selected === "YEARLY") success = await premium.buyYearly();
     if (selected === "ONE_TIME") success = await premium.buyLifetime();
-    if (success) router.back();
+    if (!success) return;
+    // buy*() already awaits refresh() internally, so entitlement is current
+    // by the time we get here. Only resume the flow that sent the user to
+    // Premium when it told us to — a normal Settings/More purchase keeps
+    // the existing back-to-previous-screen behaviour.
+    if (returnTo) router.replace(returnTo as any);
+    else router.back();
   };
 
   // ── Already premium ──────────────────────────────────────────────────────────
@@ -180,6 +215,34 @@ export default function PremiumScreen() {
           </Text>
         </Stack>
 
+        {/* ── Contextual reason — only when Premium was opened from a
+              free-limit gate; the generic Settings/More entry point is
+              unaffected since `reason` is absent there. ─────────────── */}
+        {limitContext ? (
+          <Stack
+            horizontal
+            alignItems="flex-start"
+            gap={10}
+            marginHorizontal={20}
+            marginBottom={16}
+            padding={14}
+            borderRadius={16}
+            backgroundColor={Colors.primary + "0D"}
+            borderWidth={1}
+            borderColor={Colors.primary + "26"}
+          >
+            <BoltIcon size={16} color={Colors.primary} strokeWidth={2.2} />
+            <Stack flex={1} gap={2}>
+              <Text variant="subtitle" color={Colors.textPrimary}>
+                {limitContext.title}
+              </Text>
+              <Text variant="bodySmall" color={Colors.textMuted}>
+                {limitContext.body}
+              </Text>
+            </Stack>
+          </Stack>
+        ) : null}
+
         {/* ── Feature list ──────────────────────────────────────────── */}
         <StyledCard
           marginHorizontal={20}
@@ -303,9 +366,14 @@ export default function PremiumScreen() {
                         </Stack>
                       )}
                     </Stack>
-                    {"trial" in p && (
+                    {/* Only claim a trial once the store has confirmed one
+                        actually applies to this purchase — see
+                        yearlyTrialLabel in RevenueCatManager. Advertising a
+                        trial the payment sheet won't honor is what caused
+                        the Play Store "trial terms unclear" rejection. */}
+                    {key === "YEARLY" && premium.prices.yearlyTrialLabel && (
                       <Text variant="subLabel" color={Colors.primary}>
-                        {(p as any).trial}
+                        {premium.prices.yearlyTrialLabel}, then {livePriceFor(key)}/year
                       </Text>
                     )}
                     {key === "ONE_TIME" && (
@@ -326,7 +394,7 @@ export default function PremiumScreen() {
                       variant="metric"
                       color={active ? Colors.primary : Colors.textPrimary}
                     >
-                      {p.price}
+                      {livePriceFor(key)}
                     </Text>
                     <Text variant="caption" color={Colors.textMuted}>
                       {p.period}
@@ -368,7 +436,9 @@ export default function PremiumScreen() {
             ) : (
               <Text variant="button" color="#fff">
                 {selected === "YEARLY"
-                  ? "Start Free Trial"
+                  ? premium.prices.yearlyTrialLabel
+                    ? "Start Free Trial"
+                    : "Start Yearly Plan"
                   : selected === "ONE_TIME"
                     ? "Buy Lifetime Access"
                     : "Start Monthly Plan"}
@@ -377,16 +447,30 @@ export default function PremiumScreen() {
           </StyledPressable>
 
           {selected === "YEARLY" && (
-            <Text
-              variant="subLabel"
-              color={Colors.textMuted}
-              textAlign="center"
-              lineHeight={18}
-            >
-              7-day free trial, then £5.99/year.{"\n"}
-              Subscription automatically renews unless cancelled at least 24
-              hours before the end of the trial.
-            </Text>
+            <Stack gap={4}>
+              {/* The required trial/price terms — kept high-contrast and
+                  derived from what the store actually confirmed (never the
+                  hardcoded constant), since a mismatch with the real
+                  payment sheet is a Subscriptions-policy violation. */}
+              <Text
+                variant="label"
+                color={Colors.textPrimary}
+                textAlign="center"
+                lineHeight={20}
+              >
+                {premium.prices.yearlyTrialLabel
+                  ? `${premium.prices.yearlyTrialLabel}, then ${livePriceFor("YEARLY")}/year, billed annually. Cancel anytime before the trial ends and you won't be charged.`
+                  : `${livePriceFor("YEARLY")}/year, billed annually. Cancel anytime.`}
+              </Text>
+              <Text
+                variant="subLabel"
+                color={Colors.textMuted}
+                textAlign="center"
+                lineHeight={18}
+              >
+                Manage or cancel in {subscriptionManagementHint}.
+              </Text>
+            </Stack>
           )}
 
           {selected === "MONTHLY" && (
@@ -396,8 +480,8 @@ export default function PremiumScreen() {
               textAlign="center"
               lineHeight={18}
             >
-              £1.99/month. Subscription automatically renews unless cancelled at
-              least 24 hours before renewal.
+              {livePriceFor("MONTHLY")}/month. Cancel anytime.{"\n"}
+              Manage or cancel in {subscriptionManagementHint}.
             </Text>
           )}
 
@@ -438,7 +522,9 @@ export default function PremiumScreen() {
               textAlign="center"
               lineHeight={16}
             >
-              Payment charged to your Apple ID at confirmation.
+              {Platform.OS === "ios"
+                ? "Payment charged to your Apple ID at confirmation."
+                : "Payment charged to your Google Play account at confirmation."}
             </Text>
 
             <Stack

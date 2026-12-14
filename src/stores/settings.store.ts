@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { getAllSettings, setSetting } from '../services/settings.service'
-import type { AppSettings } from '../services/settings.service'
+import type { AppSettings, DefaultTab } from '../services/settings.service'
 
 interface SettingsState extends AppSettings {
   // Hydration
@@ -12,7 +12,7 @@ interface SettingsState extends AppSettings {
   setLockEnabled: (enabled: boolean) => Promise<void>
   setBiometricEnabled: (enabled: boolean) => Promise<void>
   setRemindersEnabled: (enabled: boolean) => Promise<void>
-  setDefaultTab: (tab: 'index' | 'homework' | 'exams') => Promise<void>
+  setDefaultTab: (tab: DefaultTab) => Promise<void>
 }
 
 export const useSettingsStore = create<SettingsState>((set) => ({
@@ -20,7 +20,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   lockEnabled: false,
   biometricEnabled: false,
   remindersEnabled: true,
-  defaultTab: 'index',
+  defaultTab: 'timetable',
   bootReady: false,
 
   // Hydrate from DB on app start

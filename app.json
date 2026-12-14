@@ -2,26 +2,32 @@
   "expo": {
     "name": "Kronos",
     "slug": "kronos",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#4F46E5"
+      "backgroundColor": "#F5F5F7"
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#F5F5F7",
+      "barStyle": "dark-content",
+      "translucent": false
     },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.kronos.timetable",
-      "buildNumber": "1",
+      "buildNumber": "11",
       "infoPlist": {
-        "NSFaceIDUsageDescription": "Kronos uses Face ID to keep your timetable secure.",
-        "NSCameraUsageDescription": "Kronos uses the camera to scan timetable QR codes.",
-        "NSPhotoLibraryUsageDescription": "Kronos saves timetable QR codes to your photo library.",
         "NSDocumentsFolderUsageDescription": "Kronos reads timetable files you choose to import.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocalNetworkUsageDescription": "Kronos uses your local network during development to connect to the Metro bundler on your computer. This code path doesn't run in release builds.",
+        "NSBonjourServices": [
+          "_dev._tcp"
+        ]
       }
     },
     "android": {
@@ -30,20 +36,26 @@
         "backgroundColor": "#4F46E5"
       },
       "package": "com.kronos.timetable",
-      "versionCode": 1,
+      "versionCode": 15,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
-        "SCHEDULE_EXACT_ALARM",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "USE_BIOMETRIC",
-        "USE_FINGERPRINT"
+        "SCHEDULE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
       ]
     },
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      "./plugins/withFmtConstevalFix.js",
+      "./plugins/withMinPodDeploymentTarget.js",
+      "./plugins/withAndroidReleaseSigning.js",
       [
         "expo-notifications",
         {
@@ -53,19 +65,22 @@
         }
       ],
       [
-        "expo-local-authentication",
-        {
-          "faceIDPermission": "Kronos uses Face ID to keep your timetable secure."
-        }
-      ],
-      [
         "expo-document-picker",
         {
           "iCloudContainerEnvironment": "Production"
         }
       ],
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          }
+        }
+      ]
     ],
     "scheme": "kronos",
     "experiments": {
